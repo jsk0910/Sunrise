@@ -103,6 +103,11 @@ export function initAuth(ctx: AuthCtx) {
        <h3>${me.guest ? "소셜 계정으로 기록 지키기" : "소셜 계정"}</h3>
        <div class="ssolist">${sso}</div>
        ${me.guest ? `<p class="note" style="padding-left:0;margin-top:10px">이미 연결해 둔 계정이 있다면 그 계정으로 로그인해 보세요. 이 브라우저의 기록은 그 계정에 합쳐져요. 우리는 계정 식별자만 저장하고 이메일이나 실명은 받지 않아요.</p>` : ""}
+       ${me.guest ? `<h3>이어하기 코드</h3>
+       <p class="note" style="padding-left:0">소셜 로그인 없이도 다른 기기·브라우저에서 이어서 하려면 이 코드를 복사해 두세요. <b>코드를 아는 사람은 이 계정으로 들어올 수 있으니 다른 사람에게 공유하지 마세요.</b></p>
+       <div class="field"><input type="password" id="rcode" readonly value="${esc(localStorage.getItem("sunrise.token") ?? "")}" aria-label="이어하기 코드"><button class="btn" id="rshow" style="flex:none">보기</button><button class="btn" id="rcopy" style="flex:none">복사</button></div>
+       <div class="field"><input type="text" id="rin" placeholder="다른 기기의 코드를 붙여넣기" aria-label="가져올 이어하기 코드" autocomplete="off"><button class="btn" id="rgo" style="flex:none">이어하기</button></div>
+       <p class="note" style="padding-left:0">이어하기를 하면 이 브라우저의 현재 기록은 코드의 계정으로 바뀌어요.</p>` : ""}
        <h3>닉네임</h3>
        <div class="field"><input type="text" id="nick" maxlength="16" value="${esc(me.nickname)}" aria-label="닉네임"><button class="btn" id="nickSave" style="flex:none">저장</button></div>
        ${me.guest ? "" : `<h3>세션</h3>
@@ -131,6 +136,22 @@ export function initAuth(ctx: AuthCtx) {
               await api("/api/nickname", { nickname: v });
               toast("닉네임을 바꿨어요.", "", "check");
               ctx.refreshRoom();
+            } else if (b.id === "rshow") {
+              const i = el.querySelector("#rcode") as HTMLInputElement;
+              i.type = i.type === "password" ? "text" : "password";
+              b.textContent = i.type === "password" ? "보기" : "숨기기";
+            } else if (b.id === "rcopy") {
+              await navigator.clipboard.writeText((el.querySelector("#rcode") as HTMLInputElement).value);
+              toast("이어하기 코드를 복사했어요. 안전한 곳에 보관하세요.", "", "check");
+            } else if (b.id === "rgo") {
+              const code = (el.querySelector("#rin") as HTMLInputElement).value.trim();
+              if (!/^[A-Za-z0-9_-]{16,128}$/.test(code)) return err("코드 형식이 맞지 않아요.");
+              if (code === localStorage.getItem("sunrise.token")) return err("지금 사용 중인 계정이에요.");
+              const r = await fetch("/api/me", { headers: { "x-token": code } });
+              if (!r.ok) return err("이 코드의 계정을 찾을 수 없어요.");
+              localStorage.setItem("sunrise.token", code);
+              localStorage.removeItem("sunrise.room");
+              location.reload();
             } else if (b.id === "lo") {
               resetLocal();
             } else if (b.id === "loAll") {

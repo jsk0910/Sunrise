@@ -14,9 +14,9 @@ MAX_DAYS = 30
 OFFLINE_CAP_H = float(os.environ.get("CAP_H", 12))              # 마지막 접속 후 자동 생산이 이어지는 최대 시간
 SOLO_DISCOUNT = 0.8             # 솔로 방 도구 비용 배율
 PARTY_BONUS_PER = float(os.environ.get("PB", 4.0))          # 동시 접속 1명당 보너스
-PARTY_BONUS_MAX = float(os.environ.get("PBMAX", 5.0))
+PARTY_BONUS_MAX = float(os.environ.get("PBMAX", 10.0))
 CLICK_CPS = 1.4                 # 접속 중 평균 유효 클릭/초 (연타 아님, 캐주얼)
-PROD_SCALE = float(os.environ.get("PROD", 0.4))   # 전체 생산 배율(밸런스 레버)
+PROD_SCALE = float(os.environ.get("PROD", 0.6))   # 전체 생산 배율(밸런스 레버)
 CLICK_SCALE = float(os.environ.get("CLICKS", 1.0))   # 클릭 수익 배율
 GROWTH = 1.15                   # 도구 가격 증가율
 SPEND = os.environ.get("SPEND", "1") == "1"   # 1: 쓰면 목표도 줄어든다(보유 빛 = 진행도)

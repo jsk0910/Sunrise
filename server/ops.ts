@@ -4,7 +4,15 @@ import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { db } from "./db.js";
 
-const DB_PATH = process.env.DB_PATH ?? "data/sunrise.db";
+const DB_PATH = process.env.DB_PATH?.trim() || "data/sunrise.db";
+
+/** 숫자 환경변수. 비어 있거나 숫자가 아니면 기본값 (배포 화면에서 빈 값으로 남겨 둔 경우 대비). */
+function num(name: string, fallback: number): number {
+  const raw = (process.env[name] ?? "").trim();
+  if (raw === "") return fallback;
+  const v = Number(raw);
+  return Number.isFinite(v) ? v : fallback;
+}
 const publicUrl = () => (process.env.PUBLIC_URL ?? "").trim().replace(/\/$/, "");
 
 /** 프록시(Railway, Cloudflare 등) 뒤에서 실제 클라이언트 IP 를 쓰려면 true. */
@@ -28,7 +36,40 @@ function csp(): string {
   ].join("; ");
 }
 
+export interface DonateLink {
+  label: string;
+  url: string;
+}
+
+/**
+ * DONATE_LINKS="라벨|https://주소;라벨2|https://주소2" 형식. https 주소만 받는다.
+ * (javascript: 등 다른 스킴이나 형식이 틀린 항목은 조용히 버린다)
+ */
+export function parseDonateLinks(raw: string): DonateLink[] {
+  const out: DonateLink[] = [];
+  for (const part of raw.split(/[\n;]+/)) {
+    const t = part.trim();
+    if (!t) continue;
+    const i = t.indexOf("|");
+    const label = (i >= 0 ? t.slice(0, i) : "후원하기").trim().slice(0, 20) || "후원하기";
+    const url = (i >= 0 ? t.slice(i + 1) : t).trim();
+    try {
+      const u = new URL(url);
+      if (u.protocol === "https:") out.push({ label, url: u.toString() });
+    } catch {
+      /* 잘못된 주소는 무시 */
+    }
+    if (out.length >= 5) break;
+  }
+  return out;
+}
+
 export function registerOps(app: FastifyInstance) {
+  const donate = parseDonateLinks(process.env.DONATE_LINKS ?? "");
+  const donateMessage = (process.env.DONATE_MESSAGE ?? "").trim().slice(0, 120);
+  // 공개 설정. 비밀값은 절대 넣지 않는다.
+  app.get("/api/config", async () => ({ donate, donateMessage }));
+
   const https = publicUrl().startsWith("https://");
   const policy = csp();
 
@@ -55,9 +96,9 @@ export function registerOps(app: FastifyInstance) {
 
 /** SQLite 를 주기적으로 같은 볼륨의 backups/ 에 복사한다 (VACUUM INTO). 기본 6시간, 14개 보관. */
 export function startBackups() {
-  const everyMin = Number(process.env.BACKUP_INTERVAL_MIN ?? 360);
+  const everyMin = num("BACKUP_INTERVAL_MIN", 360); // 0 이면 끈다
   if (!everyMin) return;
-  const keep = Number(process.env.BACKUP_KEEP ?? 14);
+  const keep = Math.max(1, Math.floor(num("BACKUP_KEEP", 14))); // 최소 1개는 남긴다
   const dir = join(dirname(DB_PATH), "backups");
   const run = () => {
     try {
@@ -73,6 +114,6 @@ export function startBackups() {
       console.error("[backup] 실패:", e);
     }
   };
-  setTimeout(run, Number(process.env.BACKUP_FIRST_MS ?? 60_000)).unref();
+  setTimeout(run, num("BACKUP_FIRST_MS", 60_000)).unref();
   setInterval(run, everyMin * 60_000).unref();
 }

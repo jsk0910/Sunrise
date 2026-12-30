@@ -1,5 +1,6 @@
 // 계정/소셜 로그인 UI. main.ts 와는 AuthCtx 로만 연결한다.
 import "./auth.css";
+import { supportReady, supportSection } from "./support";
 
 export interface AuthCtx {
   api: <T = any>(path: string, body?: unknown, method?: string) => Promise<T>;
@@ -106,7 +107,8 @@ export function initAuth(ctx: AuthCtx) {
        <div class="field"><input type="text" id="nick" maxlength="16" value="${esc(me.nickname)}" aria-label="닉네임"><button class="btn" id="nickSave" style="flex:none">저장</button></div>
        ${me.guest ? "" : `<h3>세션</h3>
        <div class="field"><button class="btn" id="lo" style="flex:1">로그아웃</button><button class="btn" id="loAll" style="flex:1">모든 기기에서 로그아웃</button></div>`}
-       <h3>계정 삭제</h3>
+       ${supportSection()}
+      <h3>계정 삭제</h3>
        <p class="note" style="padding-left:0">내 소망, 볕, 꾸미기 기록이 지워져요. 다른 멤버가 있는 방은 가장 먼저 들어온 멤버에게 방장이 넘어가요. 되돌릴 수 없어요.</p>
        <div class="field"><input type="text" id="delc" placeholder="확인하려면 &quot;삭제&quot; 입력" aria-label="삭제 확인 문구"><button class="btn danger" id="del" style="flex:none" disabled>삭제</button></div>
        <div class="err" id="aerr" role="alert"></div>`,

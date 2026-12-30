@@ -1,0 +1,97 @@
+// Run against an isolated server: DB_PATH=data/share-check.db PORT=3429 npm start
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync, readFileSync } from 'node:fs';
+const base = process.env.BASE ?? 'http://127.0.0.1:3429';
+const path = process.env.TEST_DB ?? 'data/share-check.db';
+assert(path.includes('share-check'), 'Use a dedicated share-check DB');
+mkdirSync('data/share-preview', {recursive:true});
+const browser = await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'});
+const errors=[];
+async function context(viewport={width:1280,height:900}) {
+  const ctx=await browser.newContext({viewport,acceptDownloads:true});
+  await ctx.addInitScript(() => {
+    window.shares=[]; window.cardText=[]; window.copied='';
+    Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});
+    Object.defineProperty(navigator,'share',{configurable:true,value:async data=>window.shares.push({title:data.title,url:data.url,files:data.files?.map(f=>({name:f.name,type:f.type,size:f.size}))})});
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.copied=t;}}});
+    const fill=CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText=function(text,...args){if(this.canvas.id==='cardc')window.cardText.push(text);return fill.call(this,text,...args);};
+  });
+  ctx.on('page',p=>p.on('pageerror',e=>errors.push(e.message)));
+  return ctx;
+}
+try {
+  const a=await context(), p=await a.newPage(); await p.goto(base);
+  await p.waitForFunction(()=>document.querySelector('#roomName')?.textContent!=='…');
+  assert(await p.locator('#shareCardBtn').isHidden());
+  await p.locator('#wishBtn').click();await p.locator('#wtext').fill('올해는 사랑하는 사람들과 더 많이 웃고 건강하게 한 걸음씩 나아가기를');await p.locator('input[value="private"]').check();await p.locator('#wgo').click();
+  await p.locator('#inviteBtn').click();await p.waitForSelector('#inviteLink');
+  const link=await p.locator('#inviteLink').inputValue();
+  await p.locator('#inviteShare').click();
+  assert.equal(await p.evaluate(()=>window.shares.at(-1).url),link);
+  await p.locator('#cp').click();assert.equal(await p.evaluate(()=>window.copied),link);
+  await p.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:undefined}));
+  await p.locator('#inviteShare').click();assert.equal(await p.evaluate(()=>window.copied),link);
+  await p.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async()=>{throw new DOMException('cancelled','AbortError');}}));
+  await p.locator('#inviteShare').click();assert(!(await p.locator('#inviteStatus').textContent()).includes('공유하지 못'));
+  await p.keyboard.press('Escape');
+  const token=await p.evaluate(()=>localStorage.getItem('sunrise.token'));
+  const rid=await p.evaluate(()=>localStorage.getItem('sunrise.room'));
+  const b=await context(), pb=await b.newPage();await pb.goto(link);await pb.waitForFunction(()=>document.querySelector('#partyBadge')?.textContent.includes('×5'));
+  await pb.locator('#wishBtn').click();await pb.locator('#wtext').fill('다른 멤버의 소망');await pb.locator('#wgo').click();
+  await pb.locator('#inviteBtn').click();await pb.waitForSelector('#inviteLink');assert.equal(await pb.locator('#inviteLink').inputValue(),link);
+  console.log('PASS owner/member invite share, link copy and unsupported-share fallback');
+  const empty=await(await fetch(base+'/api/session',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).json();
+  await a.close();await b.close();
+  await new Promise(r=>setTimeout(r,6500));
+  const db=new DatabaseSync(path);
+  for(const id of [rid,empty.rooms[0].id]) {
+    const state=JSON.parse(db.prepare('SELECT state FROM rooms WHERE id=?').get(id).state);
+    state.total=8.3e9;
+    db.prepare("UPDATE rooms SET status='archived', finished_at=?, state=? WHERE id=?").run(Date.now(),JSON.stringify(state),id);
+  }
+  db.close();
+  const c=await context({width:390,height:844});
+  await c.addInitScript(([token,id])=>{if(location.protocol.startsWith('http')){localStorage.setItem('sunrise.token',token);localStorage.setItem('sunrise.room',id);}},[token,rid]);
+  const pc=await c.newPage();await pc.goto(base);await pc.locator('[data-act="card"]').click();await pc.waitForFunction(()=>document.querySelector('#dl')?.disabled===false);
+  assert.equal(await pc.locator('#wsel').inputValue(),'');
+  assert(!(await pc.locator('#wsel').textContent()).includes('다른 멤버'));
+  assert(!(await pc.evaluate(()=>window.cardText.join(' '))).includes('올해는 사랑하는'));
+  assert((await pc.evaluate(()=>window.cardText)).includes('8.3B'));
+  await pc.locator('#sh').click();assert.equal(await pc.evaluate(()=>window.shares.at(-1).files[0].type),'image/png');
+  const download=pc.waitForEvent('download');await pc.locator('#dl').click();await(await download).saveAs('data/share-preview/completed.png');
+  const png=readFileSync('data/share-preview/completed.png');assert.equal(png.readUInt32BE(16),1080);assert.equal(png.readUInt32BE(20),1350);
+  await pc.evaluate(()=>window.cardText=[]);await pc.locator('#wsel').selectOption('0');await pc.waitForFunction(()=>document.querySelector('#dl')?.disabled===false);
+  assert((await pc.locator('#cardPrivacy').textContent()).includes('나만 보기'));
+  assert((await pc.evaluate(()=>window.cardText.join(' '))).includes('올해는 사랑하는'));
+  const plain=await pc.locator('#cardc').evaluate(c=>c.toDataURL());
+  await pc.locator('input[name="cardTheme"][value="rose"]').check();
+  await pc.locator('.card-details summary').click();
+  await pc.locator('#cardHeading').fill('우리의 첫 빛');await pc.locator('#cardBorder').check();
+  await pc.waitForFunction(()=>document.querySelector('#dl')?.disabled===false);
+  assert.notEqual(await pc.locator('#cardc').evaluate(c=>c.toDataURL()),plain);
+  assert((await pc.evaluate(()=>window.cardText)).includes('우리의 첫 빛'));
+  const draftDownload=pc.waitForEvent('download');await pc.locator('#dl').click();await(await draftDownload).saveAs('data/share-preview/draft-wish.png');
+  await pc.screenshot({path:'data/share-preview/editor-mobile.png'});
+  await pc.setViewportSize({width:1100,height:950});await pc.locator('.modal').evaluate(el=>el.scrollTop=0);
+  await pc.screenshot({path:'data/share-preview/editor-desktop.png'});await pc.setViewportSize({width:390,height:844});
+  await pc.locator('#cardStars').uncheck();await pc.evaluate(()=>window.cardText=[]);await pc.locator('#cardRecord').uncheck();
+  await pc.waitForFunction(()=>document.querySelector('#dl')?.disabled===false);
+  assert(!(await pc.evaluate(()=>window.cardText)).some(t=>t.includes('명이 함께')));
+  console.log('PASS live theme/title/border controls, wish draft download and optional decoration/record');
+  await pc.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async()=>{throw new DOMException('cancelled','AbortError');}}));
+  await pc.locator('#sh').click();assert(!(await pc.locator('#cardStatus').textContent()).includes('공유하지 못'));
+  await pc.evaluate(()=>Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>false}));await pc.locator('#sh').click();assert((await pc.locator('#cardStatus').textContent()).includes('이미지 저장'));
+  await pc.locator('#wsel').selectOption('');await pc.waitForFunction(()=>document.querySelector('#dl')?.disabled===false);await pc.screenshot({path:'data/share-preview/mobile.png'});
+  assert(await pc.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await pc.keyboard.press('Escape');await pc.locator('[data-act="dismiss"]').click();await pc.locator('#shareCardBtn').click();await pc.waitForSelector('#cardc');
+  console.log('PASS completed card export, 1080×1350 PNG, 8.3B, private wish opt-in, cancel/fallback and reopening');
+  await c.close();
+  const d=await context();await d.addInitScript(t=>{if(location.protocol.startsWith('http'))localStorage.setItem('sunrise.token',t);},empty.token);
+  const pd=await d.newPage();await pd.goto(base);await pd.locator('[data-act="card"]').click();await pd.waitForFunction(()=>document.querySelector('#dl')?.disabled===false);
+  assert.equal(await pd.locator('#wsel option').count(),1);
+  console.log('PASS completed room without wishes can export a card');
+  assert.deepEqual(errors,[]);console.log('PASS no page errors');await d.close();
+} finally {await browser.close();}

@@ -16,8 +16,9 @@ import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import { CLICK_ICONS, GEN_ICONS, icon } from "./icons";
 import { Scene } from "./scene";
 import { sound } from "./sound";
-import { drawCompletionCard } from "./share-card";
+import { CARD_THEMES, drawCompletionCard } from "./share-card";
 import { handleAuthReturn, initAuth } from "./auth";
+import { supportLine } from "./support";
 
 // ---------- 유틸 ----------
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, el: ParentNode = document) => el.querySelector(sel) as T;
@@ -449,6 +450,7 @@ function renderEnding() {
       <p><b>${esc(room.name)}</b>${room.isMember ? "" : " · 구경 모드"}</p>
       <p>${dur ? `${esc(dur)} 만에 ` : ""}${fmt(TARGET)}의 빛을 모았어요.<br>태양에 붙은 소망들은 끌어서 돌려 볼 수 있어요.</p>
       ${top ? `<p>${top}</p>` : "<span></span>"}
+      ${supportLine()}
       <div class="acts">
         <button class="btn pri" data-act="card">${icon("share", 18)}완료 카드 공유</button>
         <button class="btn" data-act="rooms">${icon("home", 18)}내 방 / 새 방</button>
@@ -459,74 +461,84 @@ function renderEnding() {
 
 // ---------- 소망 카드 ----------
 async function openCard() {
-  let wishes: { id: number; text: string; roomName: string; at: number }[] = [];
-  try {
-    wishes = (await api("/api/wishes")).wishes;
-  } catch { /* noop */ }
-  if (!wishes.length) return toast("보관함에 소망이 아직 없어요.");
+  if (!room || room.status !== "archived") return;
+  const snapshot = {
+    roomName: room.name, finishedAt: room.finishedAt ?? room.createdAt,
+    duration: room.finishedAt ? durationText(room.finishedAt - room.createdAt) : "",
+    members: room.members.length, light: fmt(TARGET), skin: profile.equipped,
+  };
+  const wishes = room.wishes.filter(w => w.mine);
+  await document.fonts.ready;
   modal(
-    `<h2>소망 카드</h2><p class="note" style="padding-left:0">소망을 고르면 이미지로 저장하거나 공유할 수 있어요. 내 보관함에는 비공개 소망도 남아 있어요.</p>
-     <div class="field"><select id="wsel" aria-label="소망 선택">${wishes.map((w, i) => `<option value="${i}">${esc(w.text.slice(0, 40))} · ${esc(w.roomName)}</option>`).join("")}</select></div>
-     <canvas class="cardprev" id="cardc" width="1080" height="1350"></canvas>
-     <div class="field"><button class="btn pri" id="dl" style="flex:1">${icon("download", 18)}이미지 저장</button><button class="btn" id="sh">${icon("share", 18)}공유</button></div>`,
+    `<h2>나만의 일출 카드</h2><p class="note">소망을 고르고 카드를 꾸며 보세요. 미리보기 그대로 저장·공유돼요.</p>
+     <div class="card-editor-grid"><div class="card-controls">
+     <label class="card-label" for="wsel">1. 카드에 담을 내 소망</label>
+     <div class="field"><select id="wsel" aria-label="카드에 넣을 내 소망"><option value="">소망 없이 완료 기록만</option>${wishes.map((w, i) => `<option value="${i}">${w.vis === "private" ? "[나만 보기] " : ""}${esc(w.text.slice(0, 40))}</option>`).join("")}</select></div>
+     <p id="cardPrivacy" class="note" role="status"></p>
+     ${wishes.length ? `<div id="selectedWish" class="selected-wish" hidden></div>` : `<p class="note">이 방에 작성한 내 소망이 없어요. 완료 기록만 담아 꾸밀 수 있어요.</p>`}
+     <label class="card-label">2. 카드 색감</label><div class="card-themes">${CARD_THEMES.map((t, i) => `<label class="card-theme"><input type="radio" name="cardTheme" value="${t.id}" ${i === 0 ? "checked" : ""}><span class="theme-swatch" style="background:linear-gradient(150deg,${t.colors[0]},${t.colors[2]},${t.colors[3]})"></span><span>${t.name}</span></label>`).join("")}</div>
+     <details class="card-details"><summary>3. 제목·장식 꾸미기</summary>
+       <label class="card-label" for="cardHeading">카드 제목</label><input type="text" id="cardHeading" maxlength="24" value="한 해의 첫 빛" aria-label="카드 제목">
+       <label class="card-check"><input type="checkbox" id="cardStars" checked>내 별 스킨 장식</label>
+       <label class="card-check"><input type="checkbox" id="cardBorder">얇은 테두리</label>
+       <label class="card-check"><input type="checkbox" id="cardRecord" checked>참여 인원·소요 시간 표시</label>
+     </details></div><div class="card-output">
+     <canvas class="cardprev" id="cardc" width="1080" height="1350" aria-label="SNS에 공유할 일출 완료 카드 미리보기"></canvas>
+     <div class="field"><button class="btn pri" id="dl" style="flex:1" disabled>${icon("download", 18)}이미지 저장</button><button class="btn" id="sh" disabled>${icon("share", 18)}SNS 공유</button></div>
+     <p class="note" id="cardStatus" role="status">이미지를 준비하고 있어요.</p></div></div>`,
     (el) => {
       const c = $("#cardc", el) as HTMLCanvasElement;
-      const draw = () => drawCard(c, wishes[+(($("#wsel", el) as HTMLSelectElement).value)]);
+      const save = $("#dl", el) as HTMLButtonElement, share = $("#sh", el) as HTMLButtonElement;
+      let file: File | null = null, revision = 0;
+      const draw = () => {
+        const value = ($("#wsel", el) as HTMLSelectElement).value;
+        const wish = value === "" ? undefined : wishes[+value];
+        $("#cardPrivacy", el).textContent = wish?.vis === "private"
+          ? "선택한 ‘나만 보기’ 소망도 저장·공유할 이미지에 포함돼요."
+          : wish ? "선택한 내 소망이 이미지에 포함돼요." : "소망과 멤버 닉네임은 기본 카드에 포함되지 않아요.";
+        const selected = $("#selectedWish", el);
+        if (selected) { selected.hidden = !wish; selected.textContent = wish?.text ?? ""; }
+        drawCompletionCard(c, { ...snapshot, wish: wish?.text,
+          theme: el.querySelector<HTMLInputElement>('input[name="cardTheme"]:checked')?.value,
+          heading: ($("#cardHeading", el) as HTMLInputElement).value,
+          decoration: ($("#cardStars", el) as HTMLInputElement).checked,
+          border: ($("#cardBorder", el) as HTMLInputElement).checked,
+          showRecord: ($("#cardRecord", el) as HTMLInputElement).checked,
+        });
+        file = null; save.disabled = share.disabled = true;
+        const current = ++revision;
+        c.toBlob(blob => {
+          if (current !== revision || !el.isConnected) return;
+          if (!blob) { $("#cardStatus", el).textContent = "이미지를 만들지 못했어요. 다시 선택해 주세요."; return; }
+          file = new File([blob], "첫-빛-일출카드.png", { type: "image/png" });
+          save.disabled = share.disabled = false;
+          $("#cardStatus", el).textContent = "미리보기를 확인한 뒤 공유해 주세요. SNS 공유를 지원하지 않으면 이미지를 저장해 올릴 수 있어요.";
+        }, "image/png");
+      };
       $("#wsel", el).addEventListener("change", draw);
+      el.querySelectorAll<HTMLInputElement>('input[name="cardTheme"],#cardStars,#cardBorder,#cardRecord').forEach(input => input.addEventListener("change", draw));
+      $("#cardHeading", el).addEventListener("input", draw);
       draw();
       $("#dl", el).addEventListener("click", () => {
-        const a = document.createElement("a");
-        a.download = "첫-빛-소망카드.png";
-        a.href = c.toDataURL("image/png");
-        a.click();
+        if (!file) return;
+        const url = URL.createObjectURL(file), a = document.createElement("a");
+        a.download = file.name; a.href = url; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
       });
-      $("#sh", el).addEventListener("click", () =>
-        c.toBlob(async (b) => {
-          if (!b) return;
-          const f = new File([b], "소망카드.png", { type: "image/png" });
-          if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f], title: "한 해의 첫 빛" }).catch(() => {});
-          else toast("이 브라우저는 공유를 지원하지 않아요. 이미지 저장을 이용해 주세요.");
-        }),
-      );
+      share.addEventListener("click", async () => {
+        if (!file) return;
+        try {
+          if (!navigator.canShare?.({ files: [file] })) {
+            $("#cardStatus", el).textContent = "이 브라우저에서는 ‘이미지 저장’ 후 원하는 SNS에 올려 주세요.";
+            return;
+          }
+          await navigator.share({ files: [file], title: "한 해의 첫 빛 · 일출 완료" });
+        } catch (e) {
+          if ((e as DOMException).name !== "AbortError") $("#cardStatus", el).textContent = "공유하지 못했어요. 이미지를 저장해 SNS에 올려 주세요.";
+        }
+      });
     },
   );
-}
-
-function drawCard(c: HTMLCanvasElement, w: { text: string; roomName: string; at: number }) {
-  const x = c.getContext("2d")!;
-  const W = c.width, H = c.height;
-  const g = x.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, "#2b2f78"); g.addColorStop(0.5, "#c8567c"); g.addColorStop(0.72, "#ff9a4d"); g.addColorStop(1, "#ffd98a");
-  x.fillStyle = g; x.fillRect(0, 0, W, H);
-  const hy = H * 0.74;
-  const hg = x.createRadialGradient(W / 2, hy, 20, W / 2, hy, 520);
-  hg.addColorStop(0, "rgba(255,240,190,0.95)"); hg.addColorStop(1, "rgba(255,170,80,0)");
-  x.fillStyle = hg; x.fillRect(0, 0, W, H);
-  x.fillStyle = "#fff1c0"; x.beginPath(); x.arc(W / 2, hy, 170, Math.PI, 0); x.fill();
-  const sea = x.createLinearGradient(0, hy, 0, H);
-  sea.addColorStop(0, "#143061"); sea.addColorStop(1, "#08122b");
-  x.fillStyle = sea; x.fillRect(0, hy, W, H - hy);
-  for (let i = 0; i < 26; i++) { x.fillStyle = `rgba(255,215,140,${0.5 - i * 0.018})`; const s = 8 + i * 6; x.fillRect(W / 2 - s + Math.sin(i * 1.7) * s * 0.5, hy + 10 + i * 18, s * 2, 3); }
-  x.textAlign = "center"; x.fillStyle = "#fff"; x.shadowColor = "rgba(0,0,0,0.35)"; x.shadowBlur = 14;
-  x.font = '600 40px "Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif';
-  x.fillText("한 해의 첫 빛", W / 2, 140);
-  x.font = '700 64px "Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif';
-  const lines = wrap(x, w.text, W - 200);
-  const startY = 420 - ((lines.length - 1) * 44);
-  lines.forEach((l, i) => x.fillText(l, W / 2, startY + i * 88));
-  x.shadowBlur = 0;
-  x.font = '500 34px "Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif';
-  x.fillStyle = "rgba(255,255,255,0.9)";
-  x.fillText(`${w.roomName} · ${new Date(w.at).toLocaleDateString("ko-KR")}`, W / 2, H - 70);
-}
-function wrap(x: CanvasRenderingContext2D, text: string, max: number) {
-  const out: string[] = [];
-  let cur = "";
-  for (const ch of text) {
-    if (x.measureText(cur + ch).width > max) { out.push(cur); cur = ch.trim() ? ch : ""; } else cur += ch;
-  }
-  if (cur) out.push(cur);
-  return out.slice(0, 6);
 }
 
 // ---------- 모달: 소망 / 초대 / 방 ----------
@@ -553,18 +565,31 @@ function openWish() {
 }
 
 async function openInvite() {
-  if (!room) return;
+  if (!room || !room.isMember || room.status !== "active") return;
+  const current = room;
   try {
-    const r = await api<{ code: string }>(`/api/rooms/${room.id}/invite`, {});
+    const r = current.kind === "solo"
+      ? await api<{ code: string }>(`/api/rooms/${current.id}/invite`, {}) : { code: current.code };
+    if (room?.id !== current.id || room.status !== "active") return;
     const link = `${location.origin}/?join=${r.code}`;
     modal(
       `<h2>친구 초대</h2><p class="note" style="padding-left:0">링크나 코드를 받은 사람이 방에 들어올 수 있어요. 함께 접속하면 파티 보너스가 붙어요. (최대 ${MAX_MEMBERS}명)</p>
        <h3>초대 코드</h3><div class="codebox">${esc(r.code)}</div>
-       <h3>초대 링크</h3><div class="copybox">${esc(link)}</div>
-       <div class="field" style="margin-top:14px"><button class="btn pri block" id="cp">${icon("copy", 18)}링크 복사</button></div>`,
-      (el) => $("#cp", el).addEventListener("click", async () => {
-        try { await navigator.clipboard.writeText(link); toast("링크를 복사했어요.", "", "check"); } catch { toast("복사하지 못했어요. 직접 선택해서 복사해 주세요."); }
-      }),
+       <h3>초대 링크</h3><input class="copybox" id="inviteLink" type="text" readonly aria-label="친구 초대 링크" value="${esc(link)}">
+       <div class="field" style="margin-top:14px"><button class="btn pri" id="inviteShare" style="flex:1">${icon("share", 18)}초대 공유</button><button class="btn" id="cp">${icon("copy", 18)}링크 복사</button></div>
+       <p class="note" id="inviteStatus" role="status">링크를 공유하면 친구가 이 방에 참가할 수 있어요.</p>`,
+      (el) => {
+        const copy = async () => {
+          try { await navigator.clipboard.writeText(link); $("#inviteStatus", el).textContent = "초대 링크를 복사했어요."; }
+          catch { ($("#inviteLink", el) as HTMLInputElement).select(); $("#inviteStatus", el).textContent = "위 링크를 선택했어요. 직접 복사해 주세요."; }
+        };
+        $("#cp", el).addEventListener("click", copy);
+        $("#inviteShare", el).addEventListener("click", async () => {
+          if (!navigator.share) { await copy(); return; }
+          try { await navigator.share({ title: "한 해의 첫 빛 · 친구 초대", text: `${current.name}에서 함께 해를 띄워요.`, url: link }); }
+          catch (e) { if ((e as DOMException).name !== "AbortError") $("#inviteStatus", el).textContent = "공유하지 못했어요. 링크 복사를 이용해 주세요."; }
+        });
+      },
     );
   } catch (e: any) { toast(esc(e.message)); }
 }

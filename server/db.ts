@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
-const path = process.env.DB_PATH ?? "data/sunrise.db";
+const path = process.env.DB_PATH?.trim() || "data/sunrise.db";
 mkdirSync(dirname(path), { recursive: true });
 
 export const db = new DatabaseSync(path);

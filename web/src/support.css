@@ -1,0 +1,12 @@
+.donatelist { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+.donate {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px;
+  border-radius: 8px; color: inherit; text-decoration: none; font-weight: 600;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12);
+  transition-property: background-color, scale; transition-duration: 0.15s;
+}
+.donate:hover { background: rgba(255, 255, 255, 0.18); }
+.donate:active { scale: 0.96; }
+.supportline { font-size: 12px; opacity: 0.75; margin: 4px 0 0; text-wrap: pretty; }
+.supportline .donate { min-height: 28px; padding: 0 10px; margin-left: 4px; font-size: 12px; }

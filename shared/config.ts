@@ -4,7 +4,7 @@ export const TARGET = 8_300_000_000; // 지구 인구수(근사)
 export const MAX_MEMBERS = 50;
 export const OFFLINE_CAP_MS = 12 * 3600 * 1000;
 export const SOLO_DISCOUNT = 0.8;
-export const PROD_SCALE = 0.55; // 쓰면 목표도 줄어드는 규칙에 맞춰 0.4 → 0.55
+export const PROD_SCALE = 0.65; // 0.4 → 0.55(쓰면 줄어드는 규칙) → 0.65(난이도 완화)
 export const GROWTH = 1.15;
 export const PARTY_BONUS_PER = 4.0; // 동시 접속 중인 다른 멤버 1명당
 export const PARTY_BONUS_MAX = 5.0;
@@ -58,8 +58,8 @@ export interface ClickUpgrade {
 }
 
 export const CLICK_UPGRADES: ClickUpgrade[] = [
-  { cost: 50, kind: "add", value: 1, name: "따뜻한 손" },
-  { cost: 500, kind: "add", value: 5, name: "햇살 장갑" },
+  { cost: 50, kind: "add", value: 2, name: "따뜻한 손" },
+  { cost: 500, kind: "add", value: 8, name: "햇살 장갑" },
   { cost: 5_000, kind: "mul", value: 2, name: "불씨 부적" },
   { cost: 50_000, kind: "mul", value: 2, name: "새벽 기도" },
   { cost: 500_000, kind: "mul", value: 2, name: "수평선의 약속" },

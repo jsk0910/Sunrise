@@ -17,6 +17,7 @@ PARTY_BONUS_PER = float(os.environ.get("PB", 4.0))          # 동시 접속 1명
 PARTY_BONUS_MAX = float(os.environ.get("PBMAX", 5.0))
 CLICK_CPS = 1.4                 # 접속 중 평균 유효 클릭/초 (연타 아님, 캐주얼)
 PROD_SCALE = float(os.environ.get("PROD", 0.4))   # 전체 생산 배율(밸런스 레버)
+CLICK_SCALE = float(os.environ.get("CLICKS", 1.0))   # 클릭 수익 배율
 GROWTH = 1.15                   # 도구 가격 증가율
 SPEND = os.environ.get("SPEND", "1") == "1"   # 1: 쓰면 목표도 줄어든다(보유 빛 = 진행도)
 
@@ -36,8 +37,8 @@ MILESTONES = {10: 2, 25: 2, 50: 2, 100: 2}
 
 # 클릭 업그레이드: (비용, 종류, 값)  add=클릭 기본값 가산, mul=배수
 CLICK_UPGRADES = [
-    (50,            "add", 1),
-    (500,           "add", 5),
+    (50,            "add", 2),
+    (500,           "add", 8),
     (5_000,         "mul", 2),
     (50_000,        "mul", 2),
     (500_000,       "mul", 2),
@@ -113,7 +114,7 @@ class Room:
                 add += v
             else:
                 mul *= v
-        return add * mul
+        return add * mul * CLICK_SCALE
 
     def auto_rate(self):
         return PROD_SCALE * sum(GENERATORS[i][2] * self.counts[i] * milestone_mult(self.counts[i])

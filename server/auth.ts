@@ -301,7 +301,7 @@ export function registerAuth(app: FastifyInstance) {
   const fail = (msg: string) => `/?authError=${encodeURIComponent(msg)}`;
 
   app.get("/api/auth/providers", async () => ({
-    providers: ALL.filter((p) => p.configured()).map((p) => ({ id: p.id, label: p.label })),
+    providers: ALL.filter((p) => p.configured()).map((p) => ({ id: p.id, label: p.label, pending: process.env[`${p.id.toUpperCase()}_PENDING`] === "1" })),
   }));
 
   app.get("/api/auth/me", async (req, reply) => {
@@ -312,7 +312,7 @@ export function registerAuth(app: FastifyInstance) {
       nickname: u.nickname,
       guest: ids.length === 0,
       identities: ids.map((i) => ({ provider: i.provider, label: ALL.find((p) => p.id === i.provider)?.label ?? i.provider, at: i.created_at })),
-      providers: ALL.filter((p) => p.configured()).map((p) => ({ id: p.id, label: p.label })),
+      providers: ALL.filter((p) => p.configured()).map((p) => ({ id: p.id, label: p.label, pending: process.env[`${p.id.toUpperCase()}_PENDING`] === "1" })),
     };
   });
 

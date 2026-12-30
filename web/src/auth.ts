@@ -16,7 +16,7 @@ interface AuthMe {
   nickname: string;
   guest: boolean;
   identities: { provider: string; label: string }[];
-  providers: { id: string; label: string }[];
+  providers: { id: string; label: string; pending?: boolean }[];
 }
 
 /** 로그인 후 돌아왔을 때(/?auth=코드 또는 /?authError=메시지) 처리한다. */
@@ -93,6 +93,9 @@ export function initAuth(ctx: AuthCtx) {
           .join("")
       : `<p class="note" style="padding-left:0">아직 로그인 제공자가 설정되지 않았어요. (서버 설정: docs/로그인설정.md)</p>`;
 
+    const pendingNote = me.guest && me.providers.some((p) => p.pending)
+      ? `<p class="note pending-note" style="padding-left:0;margin-top:10px">${esc(me.providers.filter((p) => p.pending).map((p) => p.label).join("·"))} 로그인은 심사 중이라 일부 계정은 로그인되지 않을 수 있어요. 그럴 땐 아래 <b>이어하기 코드</b>를 이용해 주세요.</p>`
+      : "";
     modal(
       `<h2>계정</h2>
        <div class="acctcard ${me.guest ? "guest" : "linked"}">
@@ -102,6 +105,7 @@ export function initAuth(ctx: AuthCtx) {
        </div>
        <h3>${me.guest ? "소셜 계정으로 기록 지키기" : "소셜 계정"}</h3>
        <div class="ssolist">${sso}</div>
+       ${pendingNote}
        ${me.guest ? `<p class="note" style="padding-left:0;margin-top:10px">이미 연결해 둔 계정이 있다면 그 계정으로 로그인해 보세요. 이 브라우저의 기록은 그 계정에 합쳐져요. 우리는 계정 식별자만 저장하고 이메일이나 실명은 받지 않아요.</p>` : ""}
        ${me.guest ? `<h3>이어하기 코드</h3>
        <p class="note" style="padding-left:0">소셜 로그인 없이도 다른 기기·브라우저에서 이어서 하려면 이 코드를 복사해 두세요. <b>코드를 아는 사람은 이 계정으로 들어올 수 있으니 다른 사람에게 공유하지 마세요.</b></p>

@@ -72,7 +72,7 @@ export class Scene {
     this.ctx = canvas.getContext("2d")!;
     const rnd = mulberry(7);
     for (let i = 0; i < 160; i++) this.stars.push({ x: rnd(), y: rnd() * 0.58, r: 0.4 + rnd() * 1.4, tw: rnd() * 6 });
-    for (let i = 0; i < 14; i++) this.gulls.push({ x: rnd(), y: 0.12 + rnd() * 0.3, speed: 0.01 + rnd() * 0.02, phase: rnd() * 6, scale: 0.7 + rnd() * 0.8 });
+    for (let i = 0; i < 24; i++) this.gulls.push({ x: rnd(), y: 0.12 + rnd() * 0.3, speed: 0.01 + rnd() * 0.02, phase: rnd() * 6, scale: 0.7 + rnd() * 0.8 });
     window.addEventListener("resize", () => this.resize());
     this.resize();
     requestAnimationFrame((ts) => this.frame(ts));
@@ -98,6 +98,14 @@ export class Scene {
   /** 세로로 긴 화면에서는 하단 패널을 피해 수평선을 위로 올린다. */
   private horizonY() {
     return this.h * (this.w < 760 ? 0.4 : 0.6);
+  }
+  /**
+   * 소품을 놓을 수 있는 가로 구간. 데스크톱은 왼쪽 절벽(소나무)과 오른쪽 도구 패널에 가려지지 않는 바다,
+   * 모바일은 패널이 아래에 있으니 가로 전체.
+   */
+  private stage() {
+    const small = this.w < 760;
+    return small ? { x0: this.w * 0.06, x1: this.w * 0.94 } : { x0: this.w * 0.17, x1: this.w * 0.68 };
   }
   private sunR() {
     return Math.min(this.w, this.h) * 0.11;
@@ -257,7 +265,7 @@ export class Scene {
 
     // 구름 (진행 0.2 이후, 새벽 구름 도구로 늘어남). 아랫면에 노을빛이 든다.
     if (v > 0.2 || c(5) > 0) {
-      const n = 3 + Math.min(8, c(5));
+      const n = 3 + vis(c(5), 10, 8);
       const warm: RGB = v < 0.4 ? hex("#7a8fe0") : v < 0.75 ? hex("#ff8a6a") : hex("#ffd08a");
       const cTop = mix(bot, hex("#ffffff"), 0.4);
       const cLit = mix(cTop, warm, glowK * 0.9);
@@ -307,6 +315,20 @@ export class Scene {
       ctx.arc(sp.x, sp.y, r, 0, 7);
       ctx.fill();
       ctx.restore();
+      // 태양의 씨앗: 해 주위를 도는 작은 불씨, 최대 12개
+      const seeds = vis(c(7), 12, 8);
+      for (let i = 0; i < seeds; i++) {
+        const a = this.t * (0.5 + (i % 3) * 0.12) + i * ((Math.PI * 2) / Math.max(1, seeds));
+        const orb = sp.r * (1.45 + (i % 3) * 0.28);
+        const sx = sp.x + Math.cos(a) * orb;
+        const sy = sp.y + Math.sin(a) * orb * 0.55;
+        if (sy > horizon) continue;
+        const sgl = ctx.createRadialGradient(sx, sy, 0, sx, sy, 9);
+        sgl.addColorStop(0, `rgba(255,230,150,${0.9 * sunVis * (1 - morph)})`);
+        sgl.addColorStop(1, "rgba(255,200,100,0)");
+        ctx.fillStyle = sgl;
+        ctx.fillRect(sx - 9, sy - 9, 18, 18);
+      }
       if (morph > 0) this.globe(sp.x, sp.y, sp.r, morph);
     } else {
       // 아직 해가 없을 때도 클릭 힌트가 되는 은은한 불씨
@@ -343,6 +365,17 @@ export class Scene {
     if (c(6) > 0 || v > 0.4) {
       ctx.fillStyle = `rgba(255,220,160,${0.15 + 0.5 * smooth(0.4, 1, v) + clamp(c(6) / 20) * 0.3})`;
       ctx.fillRect(0, horizon - 1, w, 2);
+      // 수평선 문: 수가 늘수록 해 양옆으로 빛의 문이 넓게 열린다
+      const gate = vis(c(6), 10, 7) / 10;
+      if (gate > 0) {
+        const gw = w * (0.08 + 0.34 * gate);
+        const gg = ctx.createLinearGradient(w / 2 - gw, 0, w / 2 + gw, 0);
+        gg.addColorStop(0, "rgba(255,225,170,0)");
+        gg.addColorStop(0.5, `rgba(255,235,190,${0.35 + 0.4 * gate})`);
+        gg.addColorStop(1, "rgba(255,225,170,0)");
+        ctx.fillStyle = gg;
+        ctx.fillRect(w / 2 - gw, horizon - 4, gw * 2, 5);
+      }
     }
 
     // 해 반사
@@ -397,32 +430,60 @@ export class Scene {
       }
     }
 
-    // 어선(어선 도구 수만큼, 최대 7척)
-    const boats = Math.min(7, c(1));
+    // 무대(가려지지 않는 구간) 안에 소품을 배치한다.
+    const st = this.stage();
+    const sw = st.x1 - st.x0;
+    const small = w < 760;
+
+    // 어선: 도구 수에 따라 최대 14척, 앞줄일수록 크게
+    const boats = vis(c(1), 14, 10);
     for (let i = 0; i < boats; i++) {
-      const bx = w * (0.12 + ((i * 0.331) % 0.78));
-      const by = horizon + 14 + (i % 3) * 16;
-      this.boat(bx, by + Math.sin(this.t * 1.2 + i) * 1.5, 0.7 + (i % 3) * 0.2);
+      const row = i % 4;
+      const bx = st.x0 + sw * ((i * 0.381966 + row * 0.11) % 1);
+      const by = horizon + (small ? 8 : 12) + row * (small ? 10 : 15);
+      this.boat(bx, by + Math.sin(this.t * 1.2 + i) * 1.5, 0.6 + row * 0.14);
     }
 
-    // 등대
-    if (c(2) > 0) this.lighthouse(w * 0.1, horizon, Math.min(1.4, 0.9 + c(2) * 0.04));
+    // 파도 발전기: 바다 위 부표 불빛, 최대 10개
+    const buoys = vis(c(3), 10, 8);
+    for (let i = 0; i < buoys; i++) {
+      const bx = st.x0 + sw * ((i * 0.618 + 0.07) % 1);
+      const by = horizon + (small ? 16 : 30) + (i % 3) * (small ? 9 : 14) + Math.sin(this.t * 1.6 + i * 1.7) * 2;
+      const pulse = 0.55 + 0.45 * Math.sin(this.t * 2.4 + i);
+      const bg = ctx.createRadialGradient(bx, by, 0, bx, by, 12);
+      bg.addColorStop(0, `rgba(150,230,255,${0.85 * pulse})`);
+      bg.addColorStop(1, "rgba(150,230,255,0)");
+      ctx.fillStyle = bg;
+      ctx.fillRect(bx - 12, by - 12, 24, 24);
+      ctx.fillStyle = "#06101c";
+      ctx.fillRect(bx - 2, by - 1, 4, 5);
+    }
 
-    // 제단 불빛(해돋이 제단)
-    if (c(4) > 0) {
-      const n = Math.min(5, c(4));
-      for (let i = 0; i < n; i++) {
-        const x = w * (0.62 + i * 0.07);
-        const fl = 0.6 + 0.4 * Math.sin(this.t * 6 + i * 2);
-        ctx.fillStyle = `rgba(255,170,70,${0.8 * fl})`;
-        ctx.beginPath();
-        ctx.arc(x, horizon + 6, 2 + fl, 0, 7);
-        ctx.fill();
-      }
+    // 등대: 수가 늘면 더 높아지고 빛줄기가 늘어난다(10개, 25개). 데스크톱은 가려지지 않는 오른쪽 바위에 선다.
+    if (c(2) > 0) {
+      const lx = small ? w * 0.14 : st.x1 - 30;
+      const beams = 1 + (c(2) >= 10 ? 1 : 0) + (c(2) >= 25 ? 1 : 0);
+      this.lighthouse(lx, horizon, Math.min(1.5, 0.85 + c(2) * 0.03), small ? 1 : -1, beams);
+    }
+
+    // 해돋이 제단: 모닥불이 바다 가장자리를 따라 최대 8개
+    const braziers = vis(c(4), 8, 6);
+    for (let i = 0; i < braziers; i++) {
+      const x = st.x0 + sw * (0.05 + (i / Math.max(1, 7)) * 0.9);
+      const fl = 0.6 + 0.4 * Math.sin(this.t * 6 + i * 2);
+      const fg = ctx.createRadialGradient(x, horizon + 6, 0, x, horizon + 6, 14);
+      fg.addColorStop(0, `rgba(255,170,70,${0.7 * fl})`);
+      fg.addColorStop(1, "rgba(255,150,50,0)");
+      ctx.fillStyle = fg;
+      ctx.fillRect(x - 14, horizon - 8, 28, 28);
+      ctx.fillStyle = `rgba(255,200,110,${0.9 * fl})`;
+      ctx.beginPath();
+      ctx.arc(x, horizon + 6, 2 + fl, 0, 7);
+      ctx.fill();
     }
 
     // 갈매기
-    const gullN = Math.min(this.gulls.length, c(0));
+    const gullN = Math.min(this.gulls.length, vis(c(0), 24, 14));
     for (let i = 0; i < gullN; i++) {
       const gl = this.gulls[i];
       gl.x += gl.speed * dt;
@@ -717,7 +778,7 @@ export class Scene {
     ctx.fillRect(x - 20 * s, y - 20 * s, 40 * s, 40 * s);
   }
 
-  private lighthouse(x: number, y: number, s: number) {
+  private lighthouse(x: number, y: number, s: number, dir = 1, beams = 1) {
     const { ctx } = this;
     ctx.fillStyle = "#050a14";
     ctx.beginPath();
@@ -735,20 +796,24 @@ export class Scene {
     ctx.fillRect(x - 8 * s, y - 66 * s, 16 * s, 8 * s);
     const lx = x;
     const ly = y - 62 * s;
-    const ang = Math.sin(this.t * 0.7) * 0.5;
-    ctx.save();
-    ctx.translate(lx, ly);
-    ctx.rotate(ang);
-    const bg = ctx.createLinearGradient(0, 0, this.w * 0.5, 0);
-    bg.addColorStop(0, "rgba(255,240,180,0.45)");
-    bg.addColorStop(1, "rgba(255,240,180,0)");
-    ctx.fillStyle = bg;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(this.w * 0.5, -30);
-    ctx.lineTo(this.w * 0.5, 30);
-    ctx.fill();
-    ctx.restore();
+    for (let k = 0; k < beams; k++) {
+      const ang = Math.sin(this.t * 0.7 + k * 1.6) * 0.5;
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.scale(dir, 1);
+      ctx.rotate(ang - k * 0.12);
+      const len = this.w * (0.4 + 0.05 * k);
+      const bg = ctx.createLinearGradient(0, 0, len, 0);
+      bg.addColorStop(0, `rgba(255,240,180,${0.45 - k * 0.1})`);
+      bg.addColorStop(1, "rgba(255,240,180,0)");
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(len, -30);
+      ctx.lineTo(len, 30);
+      ctx.fill();
+      ctx.restore();
+    }
     ctx.fillStyle = "#ffe9a8";
     ctx.beginPath();
     ctx.arc(lx, ly, 3 * s, 0, 7);
@@ -769,6 +834,8 @@ export class Scene {
 }
 
 const easeInOut = (t: number) => t * t * (3 - 2 * t);
+/** 도구 수 → 화면에 그릴 개수. 처음엔 하나씩 눈에 띄게 늘고, 많아질수록 완만하게 max 에 가까워진다. */
+const vis = (n: number, max: number, tau: number) => (n <= 0 ? 0 : Math.max(1, Math.round(max * (1 - Math.exp(-n / tau)))));
 
 function mulberry(a: number) {
   return () => {

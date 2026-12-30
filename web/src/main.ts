@@ -118,7 +118,7 @@ app.innerHTML = `
       <span class="txt"><img class="brand-logo" src="/images/sunrise-2026-logo.png" alt="Sunrise 2026"><div class="nm" id="roomName">…</div><div class="sub"><span id="roomKind"></span><span id="roomOnline"></span><span class="badge party" id="partyBadge" hidden></span></div></span>
     </button>
     <div class="glass gauge" aria-live="polite">
-      <div class="row"><span>해 뜨는 정도 <b id="pct" class="num">0%</b></span><span class="num" id="totalTxt"></span></div>
+      <div class="row"><span>목표 달성 <b id="pct" class="num">0%</b></span><span class="num" id="totalTxt"></span></div>
       <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="bar">
         <div class="fill" id="barFill"></div>
         ${[10, 25, 50, 75, 90].map((p) => `<i class="tick" data-at="${p}" style="left:${p}%"></i>`).join("")}
@@ -310,12 +310,23 @@ function renderAll() {
   renderEnding();
 }
 
+function pctText(r: number, done: boolean): string {
+  if (done) return "100%";
+  if (r <= 0) return "0%";
+  if (r < 0.01) return "<0.01%";
+  if (r < 1) return r.toFixed(2) + "%";
+  if (r < 10) return r.toFixed(1) + "%";
+  return Math.floor(r) + "%";
+}
+
 function renderState() {
   if (!room) return;
   const total = liveTotal();
   const v = sceneProgress(total);
-  const pct = room.status === "archived" ? 100 : Math.floor(v * 100);
-  $("#pct").textContent = pct + "%";
+  // 숫자와 게이지는 실제 목표 대비 비율. 장면(달/새벽/해)만 로그 스케일 v 를 쓴다.
+  const real = room.status === "archived" ? 100 : Math.min(99.99, (total / TARGET) * 100);
+  const pct = real;
+  $("#pct").textContent = pctText(real, room.status === "archived");
   $("#barFill").style.width = pct + "%";
   const th = $("#thumb");
   th.style.left = pct + "%";
@@ -325,7 +336,7 @@ function renderState() {
     th.innerHTML = icon(night ? "moon" : "sun", 15);
   }
   document.querySelectorAll<HTMLElement>(".bar .tick").forEach((t) => t.classList.toggle("on", pct >= +t.dataset.at!));
-  $("#bar").setAttribute("aria-valuenow", String(pct));
+  $("#bar").setAttribute("aria-valuenow", pct.toFixed(2));
   $("#totalTxt").textContent = `${fmt(total)} / ${fmt(TARGET)}`;
   $("#msName").textContent = SCENE_MILESTONES[milestoneIndex()].title;
   $("#rateTxt").textContent = room.status === "active" ? `초당 +${fmtRate(room.rate)}` : "";

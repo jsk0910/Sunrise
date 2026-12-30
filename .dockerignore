@@ -1,0 +1,12 @@
+node_modules
+web/dist
+data
+.env
+.env.*
+.git
+tmp-shots
+sim
+scripts
+docs
+*.log
+assets

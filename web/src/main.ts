@@ -467,7 +467,9 @@ function renderEnding() {
       ${supportLine()}
       ${adSlot()}
       <div class="acts">
-        <button class="btn pri" data-act="card">${icon("share", 18)}완료 카드 공유</button>
+        <button class="btn pri" data-act="quick">${icon("share", 18)}바로 공유</button>
+        <button class="btn" data-act="x" aria-label="X에 올리기">${icon("share", 18)}X에 올리기</button>
+        <button class="btn" data-act="card">${icon("pen", 18)}카드 꾸미기</button>
         <button class="btn" data-act="rooms">${icon("home", 18)}내 방 / 새 방</button>
         <button class="btn" data-act="dismiss">${icon("eye", 18)}장면 보기</button>
       </div>
@@ -479,6 +481,55 @@ function renderEnding() {
 }
 
 // ---------- 소망 카드 ----------
+/** 카드를 꾸미지 않고 한 번에 공유한다. 소망·닉네임은 넣지 않는 기본 카드(공개해도 안전). */
+async function quickShareCard(btn?: HTMLButtonElement, mode: "share" | "x" = "share") {
+  if (!room || room.status !== "archived") return;
+  const r = room;
+  const label = btn?.innerHTML;
+  if (btn) { btn.disabled = true; btn.textContent = "카드 만드는 중…"; }
+  try {
+    await document.fonts.ready;
+    const canvas = document.createElement("canvas");
+    canvas.width = 1080; canvas.height = 1350;
+    drawCompletionCard(canvas, {
+      roomName: r.name, finishedAt: r.finishedAt ?? r.createdAt,
+      duration: r.finishedAt ? durationText(r.finishedAt - r.createdAt) : "",
+      members: r.members.length, light: fmt(TARGET), skin: profile.equipped,
+    });
+    const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/png"));
+    if (!blob) throw new Error("이미지를 만들지 못했어요.");
+    const file = new File([blob], "Sunrise-2026-card.png", { type: "image/png" });
+    const text = `${r.name}에서 함께 해를 띄웠어요 · Sunrise 2026 ${location.origin}`;
+    if (mode === "share" && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: "Sunrise 2026 · 일출 완료", text });
+      } catch (e) {
+        if ((e as DOMException).name !== "AbortError") throw e;
+      }
+    } else {
+      // 파일 공유를 지원하지 않는 브라우저(대부분의 PC): 이미지를 저장하고 게시글용 문구·링크를 복사한다.
+      const url = URL.createObjectURL(file), a = document.createElement("a");
+      a.download = file.name; a.href = url; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      if (mode === "x") {
+        // X 는 웹 링크로 이미지를 첨부할 수 없다: 카드는 저장해 두고, 문구·링크가 채워진 작성 화면을 연다.
+        const u = new URL("https://twitter.com/intent/tweet");
+        u.searchParams.set("text", `${r.name}에서 함께 해를 띄웠어요 · Sunrise 2026`);
+        u.searchParams.set("url", location.origin);
+        window.open(u.toString(), "_blank", "noopener,noreferrer");
+        toast("카드를 저장했어요. X 작성 화면에서 저장한 이미지를 첨부해 주세요.", "", "check");
+      } else {
+        try { await navigator.clipboard.writeText(text); toast("카드를 저장했고 게시글 문구와 링크를 복사했어요. SNS에 붙여 넣어 올려 보세요.", "", "check"); }
+        catch { toast("카드를 저장했어요. SNS에 이미지를 올려 주세요.", "", "check"); }
+      }
+    }
+  } catch (e: any) {
+    toast(esc(e?.message || "공유하지 못했어요. ‘카드 꾸미기’에서 이미지를 저장해 주세요."));
+  } finally {
+    if (btn) { btn.disabled = false; if (label) btn.innerHTML = label; }
+  }
+}
+
 async function openCard() {
   if (!room || room.status !== "archived") return;
   const snapshot = {
@@ -551,7 +602,7 @@ async function openCard() {
             $("#cardStatus", el).textContent = "이 브라우저에서는 ‘이미지 저장’ 후 원하는 SNS에 올려 주세요.";
             return;
           }
-          await navigator.share({ files: [file], title: "Sunrise 2026 · 일출 완료" });
+          await navigator.share({ files: [file], title: "Sunrise 2026 · 일출 완료", text: `${room?.name ?? ""}에서 함께 해를 띄웠어요 · Sunrise 2026 ${location.origin}` });
         } catch (e) {
           if ((e as DOMException).name !== "AbortError") $("#cardStatus", el).textContent = "공유하지 못했어요. 이미지를 저장해 SNS에 올려 주세요.";
         }
@@ -751,6 +802,8 @@ app.addEventListener("click", (e) => {
   else if (b.id === "inviteBtn") void openInvite();
   else if (b.id === "shareCardBtn") void openCard();
   else if (b.id === "wishBtn" || b.dataset.act === "wish") openWish();
+  else if (b.dataset.act === "quick") void quickShareCard(b as HTMLButtonElement);
+  else if (b.dataset.act === "x") void quickShareCard(b as HTMLButtonElement, "x");
   else if (b.dataset.act === "card") void openCard();
   else if (b.dataset.act === "rooms") void openRooms();
   else if (b.dataset.act === "dismiss") { endingDismissed = true; renderEnding(); }

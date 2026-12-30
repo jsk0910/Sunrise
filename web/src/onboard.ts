@@ -9,8 +9,8 @@ export function showLanding(): Promise<void> {
     el.innerHTML = `
       <div class="landing-in">
         <img class="landing-logo" src="/images/sunrise-2026-logo.png" alt="Sunrise 2026">
-        <h1>한 해의 첫 빛,<br>동해 일출을 함께</h1>
-        <p class="lead">달이 지고 새벽이 오는 동해 바다. 우리가 모은 빛으로 해를 띄워 올려요.<br>목표는 지구의 인구 수만큼, <b>83억</b>의 빛이에요.</p>
+        <h1>한 해의 첫 빛,<br>일출을 함께</h1>
+        <p class="lead">달이 지고 새벽이 오는 바다. 우리가 모은 빛으로 해를 띄워 올려요.<br>목표는 지구의 인구 수만큼, <b>83억</b>의 빛이에요.</p>
         <ul class="landing-points">
           <li><b>누르면 모여요</b><span>화면을 누르거나 도구를 사서 빛을 모아요.</span></li>
           <li><b>함께하면 빨라져요</b><span>방을 만들어 가족·친구를 초대하면 파티 보너스를 받아요. 혼자서도 할 수 있어요.</span></li>

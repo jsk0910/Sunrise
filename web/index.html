@@ -4,14 +4,27 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#070d26" />
-    <meta name="description" content="Sunrise 2026 — 소망과 빛을 모아 동해의 일출을 함께 만드는 게임" />
+    <meta name="description" content="Sunrise 2026 — 소망과 빛을 모아 일출을 함께 만드는 게임" />
     <title>Sunrise 2026</title>
+    <!-- SNS 링크 미리보기. __ORIGIN__ 은 서버가 접속 주소(PUBLIC_URL)로 치환한다. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Sunrise 2026" />
+    <meta property="og:title" content="Sunrise 2026 — 한 해의 첫 빛, 일출" />
+    <meta property="og:description" content="소망과 빛을 모아 함께 해를 띄워요. 목표는 지구 인구 83억." />
+    <meta property="og:url" content="__ORIGIN__/" />
+    <meta property="og:image" content="__ORIGIN__/images/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Sunrise 2026 — 한 해의 첫 빛, 일출" />
+    <meta name="twitter:description" content="소망과 빛을 모아 함께 해를 띄워요." />
+    <meta name="twitter:image" content="__ORIGIN__/images/og-image.png" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <canvas id="scene" aria-label="동해 바다 위로 해가 떠오르는 장면"></canvas>
+    <canvas id="scene" aria-label="바다 위로 해가 떠오르는 장면"></canvas>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -1,7 +1,7 @@
 import Fastify from "fastify";
 import websocket from "@fastify/websocket";
 import fastifyStatic from "@fastify/static";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { db } from "./db.js";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -192,10 +192,19 @@ app.register(async (f) => {
 // ---------- 정적 파일 (빌드 결과) ----------
 const dist = resolve(fileURLToPath(new URL("..", import.meta.url)), "web/dist");
 if (existsSync(dist)) {
-  await app.register(fastifyStatic, { root: dist });
+  await app.register(fastifyStatic, { root: dist, index: false });
+  // index.html 은 SNS 미리보기(og:*)의 주소를 맞추기 위해 매 요청 치환해서 내려 준다.
+  const rawIndex = readFileSync(resolve(dist, "index.html"), "utf8");
+  const sendIndex = (req: { protocol: string; host: string }, reply: any) => {
+    const pub = (process.env.PUBLIC_URL ?? "").trim().replace(/\/$/, "");
+    const origin = /^https?:\/\/[^\s"<>]+$/.test(pub) ? pub : `${req.protocol}://${req.host}`.replace(/[^A-Za-z0-9:/.\-\[\]]/g, "");
+    return reply.type("text/html; charset=utf-8").header("cache-control", "no-cache").send(rawIndex.replaceAll("__ORIGIN__", origin));
+  };
+  app.get("/", async (req, reply) => sendIndex(req, reply));
+  app.get("/index.html", async (req, reply) => sendIndex(req, reply));
   app.setNotFoundHandler((req, reply) => {
     if (req.url.startsWith("/api")) return reply.code(404).send({ error: "not found" });
-    return reply.sendFile("index.html");
+    return sendIndex(req, reply);
   });
 }
 
@@ -203,7 +212,7 @@ startLoops();
 startBackups();
 const port = Number(process.env.PORT ?? 3417);
 await app.listen({ port, host: "0.0.0.0" });
-console.log(`동해 일출 서버: http://localhost:${port}`);
+console.log(`일출 서버: http://localhost:${port}`);
 
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
   process.on(sig, () => {

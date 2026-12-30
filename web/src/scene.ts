@@ -1,4 +1,4 @@
-// 동해 일출 장면. 진행도(0~1)와 보유 도구 수에 따라 하늘, 바다, 사물이 변한다.
+// 일출 장면. 진행도(0~1)와 보유 도구 수에 따라 하늘, 바다, 사물이 변한다.
 
 type RGB = [number, number, number];
 const hex = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
@@ -406,7 +406,7 @@ export class Scene {
       ctx.stroke();
     }
 
-    // 촛대바위(동해의 바위섬)
+    // 촛대바위(바위섬)
     {
       const rim = smooth(0.4, 1, v);
       const rock = css(mix(seaTop, hex("#02050c"), 0.8));

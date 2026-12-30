@@ -82,9 +82,11 @@ export function registerOps(app: FastifyInstance) {
   const adsense = adsenseConfig();
   const contact = (process.env.CONTACT_EMAIL ?? "").trim().slice(0, 100);
   app.get("/api/config", async () => ({ donate, donateMessage, adsense, contact }));
+  // 소유권 확인 단계에서는 광고 단위(SLOT)가 아직 없으므로 ads.txt 는 CLIENT 만으로 제공한다.
+  const adsClient = (process.env.ADSENSE_CLIENT ?? "").trim();
   app.get("/ads.txt", async (_req, reply) =>
-    adsense
-      ? reply.type("text/plain").send(`google.com, ${adsense.client.replace("ca-", "")}, DIRECT, f08c47fec0942fa0\n`)
+    /^ca-pub-\d{8,20}$/.test(adsClient)
+      ? reply.type("text/plain").send(`google.com, ${adsClient.replace("ca-", "")}, DIRECT, f08c47fec0942fa0\n`)
       : reply.code(404).send("not found"),
   );
 

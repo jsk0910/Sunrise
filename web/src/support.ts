@@ -35,3 +35,48 @@ export function supportLine(): string {
   if (!links.length) return "";
   return `<p class="supportline">${esc(message || "이 게임이 마음에 들었다면")} ${anchors()}</p>`;
 }
+
+// ---------- 광고(AdSense) ----------
+// 계정 창·방 목록·완료 카드 같은 "게임 밖" 화면에만 쓴다. 플레이 화면에는 절대 넣지 않는다.
+let adCfg: { client: string; slot: string } | null = null;
+void supportReady.then(() =>
+  fetch("/api/config").then((r) => r.json()).then((c) => {
+    if (c?.adsense && /^ca-pub-\d+$/.test(c.adsense.client) && /^\d+$/.test(c.adsense.slot)) adCfg = c.adsense;
+  }).catch(() => {}),
+);
+let adScript = false;
+
+/** 광고 자리 표시(설정이 없으면 빈 문자열). 삽입 후 fillAds(root) 를 부른다. */
+export function adSlot(): string {
+  return adCfg ? `<div class="adbox" data-ad="1" aria-label="광고"><small>광고</small></div>` : "";
+}
+
+export function fillAds(root: ParentNode) {
+  if (!adCfg) return;
+  const boxes = root.querySelectorAll<HTMLElement>(".adbox[data-ad='1']");
+  if (!boxes.length) return;
+  if (!adScript) {
+    adScript = true;
+    const s = document.createElement("script");
+    s.async = true;
+    s.crossOrigin = "anonymous";
+    s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(adCfg.client)}`;
+    document.head.appendChild(s);
+  }
+  boxes.forEach((b) => {
+    b.dataset.ad = "done";
+    const ins = document.createElement("ins");
+    ins.className = "adsbygoogle";
+    ins.style.display = "block";
+    ins.dataset.adClient = adCfg!.client;
+    ins.dataset.adSlot = adCfg!.slot;
+    ins.dataset.adFormat = "auto";
+    ins.dataset.fullWidthResponsive = "true";
+    b.appendChild(ins);
+    try {
+      ((window as any).adsbygoogle = (window as any).adsbygoogle || []).push({});
+    } catch {
+      /* 광고 차단기 등 — 조용히 무시 */
+    }
+  });
+}

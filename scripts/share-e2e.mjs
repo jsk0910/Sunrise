@@ -10,7 +10,7 @@ mkdirSync('data/share-preview', {recursive:true});
 const browser = await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'});
 const errors=[];
 async function context(viewport={width:1280,height:900}) {
-  const ctx=await browser.newContext({viewport,acceptDownloads:true});
+  const ctx=await browser.newContext({viewport,acceptDownloads:true});await ctx.addInitScript(()=>localStorage.setItem("sunrise.landing","1"));
   await ctx.addInitScript(() => {
     window.shares=[]; window.cardText=[]; window.copied='';
     Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});

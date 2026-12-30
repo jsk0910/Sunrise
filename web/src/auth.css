@@ -29,3 +29,4 @@
   .act.acct span { display: none; }
   .roombtn { max-width: calc(100% - 180px) !important; }
 }
+.legal-links a{color:inherit}

@@ -18,16 +18,27 @@ const publicUrl = () => (process.env.PUBLIC_URL ?? "").trim().replace(/\/$/, "")
 /** 프록시(Railway, Cloudflare 등) 뒤에서 실제 클라이언트 IP 를 쓰려면 true. */
 export const trustProxy = process.env.TRUST_PROXY === "1" || !!process.env.RAILWAY_ENVIRONMENT;
 
+/** AdSense 설정. 형식이 맞는 값만 켜진다(주입 방지). */
+export function adsenseConfig(): { client: string; slot: string } | null {
+  const client = (process.env.ADSENSE_CLIENT ?? "").trim();
+  const slot = (process.env.ADSENSE_SLOT ?? "").trim();
+  return /^ca-pub-\d{8,20}$/.test(client) && /^\d{5,20}$/.test(slot) ? { client, slot } : null;
+}
+
 function csp(): string {
+  const ads = !!adsenseConfig();
   const pub = publicUrl();
   const ws = pub.startsWith("https://") ? pub.replace("https://", "wss://") : pub.startsWith("http://") ? pub.replace("http://", "ws://") : "";
   return [
     "default-src 'self'",
-    "script-src 'self'",
+    ads
+      ? "script-src 'self' https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.adtrafficquality.google https://www.googletagservices.com https://www.google.com"
+      : "script-src 'self'",
     "style-src 'self' 'unsafe-inline'", // 컴포넌트가 style 속성을 쓴다
-    "img-src 'self' data: blob:",
+    ads ? "img-src 'self' data: blob: https:" : "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    `connect-src 'self' ${ws}`.trim(),
+    `connect-src 'self' ${ws}${ads ? " https://pagead2.googlesyndication.com https://*.google.com https://*.adtrafficquality.google https://*.doubleclick.net" : ""}`.trim(),
+    ...(ads ? ["frame-src https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.adtrafficquality.google"] : []),
     "media-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
@@ -68,7 +79,14 @@ export function registerOps(app: FastifyInstance) {
   const donate = parseDonateLinks(process.env.DONATE_LINKS ?? "");
   const donateMessage = (process.env.DONATE_MESSAGE ?? "").trim().slice(0, 120);
   // 공개 설정. 비밀값은 절대 넣지 않는다.
-  app.get("/api/config", async () => ({ donate, donateMessage }));
+  const adsense = adsenseConfig();
+  const contact = (process.env.CONTACT_EMAIL ?? "").trim().slice(0, 100);
+  app.get("/api/config", async () => ({ donate, donateMessage, adsense, contact }));
+  app.get("/ads.txt", async (_req, reply) =>
+    adsense
+      ? reply.type("text/plain").send(`google.com, ${adsense.client.replace("ca-", "")}, DIRECT, f08c47fec0942fa0\n`)
+      : reply.code(404).send("not found"),
+  );
 
   const https = publicUrl().startsWith("https://");
   const policy = csp();

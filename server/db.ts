@@ -52,3 +52,8 @@ CREATE TABLE IF NOT EXISTS cosmetics (
   equipped TEXT NOT NULL DEFAULT 'basic'
 );
 `);
+
+// 마이그레이션: 계정당 1회 튜토리얼 완료 표시
+if (!(db.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "tutorial_done")) {
+  db.exec("ALTER TABLE users ADD COLUMN tutorial_done INTEGER NOT NULL DEFAULT 0");
+}

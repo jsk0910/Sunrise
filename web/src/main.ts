@@ -18,7 +18,8 @@ import { Scene } from "./scene";
 import { sound } from "./sound";
 import { CARD_THEMES, drawCompletionCard } from "./share-card";
 import { handleAuthReturn, initAuth } from "./auth";
-import { supportLine } from "./support";
+import { supportLine, adSlot, fillAds } from "./support";
+import { showLanding, runTutorial } from "./onboard";
 
 // ---------- 유틸 ----------
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, el: ParentNode = document) => el.querySelector(sel) as T;
@@ -77,7 +78,7 @@ interface RoomMsg {
 interface Wish { id: number; mine: boolean; nickname: string; text: string; vis: "room" | "private"; at: number }
 
 let token = localStorage.getItem("sunrise.token") ?? "";
-let me = { id: "", nickname: "", sun: 0 };
+let me: { id: string; nickname: string; sun: number; tutorialDone?: boolean } = { id: "", nickname: "", sun: 0 };
 let profile = { sun: 0, owned: ["basic"], equipped: "basic" };
 let serverOffset = 0;
 const serverNow = () => Date.now() + serverOffset;
@@ -114,7 +115,7 @@ app.innerHTML = `
   <div class="top">
     <button class="glass roombtn" id="roomBtn" aria-label="방 메뉴 열기">
       <span class="tile" id="roomIcon"></span>
-      <span class="txt"><div class="nm" id="roomName">…</div><div class="sub"><span id="roomKind"></span><span id="roomOnline"></span><span class="badge party" id="partyBadge" hidden></span></div></span>
+      <span class="txt"><img class="brand-logo" src="/images/sunrise-2026-logo.png" alt="Sunrise 2026"><div class="nm" id="roomName">…</div><div class="sub"><span id="roomKind"></span><span id="roomOnline"></span><span class="badge party" id="partyBadge" hidden></span></div></span>
     </button>
     <div class="glass gauge" aria-live="polite">
       <div class="row"><span>해 뜨는 정도 <b id="pct" class="num">0%</b></span><span class="num" id="totalTxt"></span></div>
@@ -169,6 +170,7 @@ function modal(html: string, mount?: (el: HTMLElement, close: () => void) => voi
   addEventListener("keydown", onKey);
   document.body.appendChild(bg);
   mount?.($(".modal", bg), close);
+  fillAds(bg);
   return close;
 }
 
@@ -439,11 +441,12 @@ function renderEnding() {
   document.body.classList.toggle("ending-on", !!room && room.status === "archived" && !endingDismissed);
   if (!room || room.status !== "archived" || endingDismissed) {
     host.innerHTML = "";
+    delete host.dataset.key;
     return;
   }
   const dur = room.finishedAt ? durationText(room.finishedAt - room.createdAt) : "";
   const top = room.members.filter((m) => m.contrib > 0).slice(0, 3).map((m, i) => `<span class="rank"><i>${i + 1}</i>${esc(m.nickname)} <span class="num">${fmt(m.contrib)}</span></span>`).join("");
-  host.innerHTML = `
+  const html = `
     <div class="glass ending" role="status">
       <div class="sunmark">${icon("sun", 28)}</div>
       <h1>해가 떠올랐어요</h1>
@@ -451,12 +454,17 @@ function renderEnding() {
       <p>${dur ? `${esc(dur)} 만에 ` : ""}${fmt(TARGET)}의 빛을 모았어요.<br>태양에 붙은 소망들은 끌어서 돌려 볼 수 있어요.</p>
       ${top ? `<p>${top}</p>` : "<span></span>"}
       ${supportLine()}
+      ${adSlot()}
       <div class="acts">
         <button class="btn pri" data-act="card">${icon("share", 18)}완료 카드 공유</button>
         <button class="btn" data-act="rooms">${icon("home", 18)}내 방 / 새 방</button>
         <button class="btn" data-act="dismiss">${icon("eye", 18)}장면 보기</button>
       </div>
     </div>`;
+  if (host.dataset.key === html) return; // 같은 내용이면 다시 그리지 않는다(광고 재요청 방지)
+  host.dataset.key = html;
+  host.innerHTML = html;
+  fillAds(host);
 }
 
 // ---------- 소망 카드 ----------
@@ -478,7 +486,7 @@ async function openCard() {
      ${wishes.length ? `<div id="selectedWish" class="selected-wish" hidden></div>` : `<p class="note">이 방에 작성한 내 소망이 없어요. 완료 기록만 담아 꾸밀 수 있어요.</p>`}
      <label class="card-label">2. 카드 색감</label><div class="card-themes">${CARD_THEMES.map((t, i) => `<label class="card-theme"><input type="radio" name="cardTheme" value="${t.id}" ${i === 0 ? "checked" : ""}><span class="theme-swatch" style="background:linear-gradient(150deg,${t.colors[0]},${t.colors[2]},${t.colors[3]})"></span><span>${t.name}</span></label>`).join("")}</div>
      <details class="card-details"><summary>3. 제목·장식 꾸미기</summary>
-       <label class="card-label" for="cardHeading">카드 제목</label><input type="text" id="cardHeading" maxlength="24" value="한 해의 첫 빛" aria-label="카드 제목">
+       <label class="card-label" for="cardHeading">카드 제목</label><input type="text" id="cardHeading" maxlength="24" value="Sunrise 2026" aria-label="카드 제목">
        <label class="card-check"><input type="checkbox" id="cardStars" checked>내 별 스킨 장식</label>
        <label class="card-check"><input type="checkbox" id="cardBorder">얇은 테두리</label>
        <label class="card-check"><input type="checkbox" id="cardRecord" checked>참여 인원·소요 시간 표시</label>
@@ -510,7 +518,7 @@ async function openCard() {
         c.toBlob(blob => {
           if (current !== revision || !el.isConnected) return;
           if (!blob) { $("#cardStatus", el).textContent = "이미지를 만들지 못했어요. 다시 선택해 주세요."; return; }
-          file = new File([blob], "첫-빛-일출카드.png", { type: "image/png" });
+          file = new File([blob], "Sunrise-2026-card.png", { type: "image/png" });
           save.disabled = share.disabled = false;
           $("#cardStatus", el).textContent = "미리보기를 확인한 뒤 공유해 주세요. SNS 공유를 지원하지 않으면 이미지를 저장해 올릴 수 있어요.";
         }, "image/png");
@@ -532,7 +540,7 @@ async function openCard() {
             $("#cardStatus", el).textContent = "이 브라우저에서는 ‘이미지 저장’ 후 원하는 SNS에 올려 주세요.";
             return;
           }
-          await navigator.share({ files: [file], title: "한 해의 첫 빛 · 일출 완료" });
+          await navigator.share({ files: [file], title: "Sunrise 2026 · 일출 완료" });
         } catch (e) {
           if ((e as DOMException).name !== "AbortError") $("#cardStatus", el).textContent = "공유하지 못했어요. 이미지를 저장해 SNS에 올려 주세요.";
         }
@@ -586,7 +594,7 @@ async function openInvite() {
         $("#cp", el).addEventListener("click", copy);
         $("#inviteShare", el).addEventListener("click", async () => {
           if (!navigator.share) { await copy(); return; }
-          try { await navigator.share({ title: "한 해의 첫 빛 · 친구 초대", text: `${current.name}에서 함께 해를 띄워요.`, url: link }); }
+          try { await navigator.share({ title: "Sunrise 2026 · 친구 초대", text: `${current.name}에서 함께 해를 띄워요.`, url: link }); }
           catch (e) { if ((e as DOMException).name !== "AbortError") $("#inviteStatus", el).textContent = "공유하지 못했어요. 링크 복사를 이용해 주세요."; }
         });
       },
@@ -607,6 +615,7 @@ async function openRooms() {
      <h3>초대 코드로 입장</h3>
      <div class="field"><input type="text" id="rcode" maxlength="6" placeholder="6자리 코드" aria-label="초대 코드" style="text-transform:uppercase;letter-spacing:.15em"><button class="btn" id="rjoin" style="flex:none">입장</button></div>
      <div class="err" id="rerr" role="alert"></div>
+     ${adSlot()}
      <h3>공개 방</h3>
      ${pub.rooms.length ? pub.rooms.map((r: any) => `<div class="rowitem"><div class="l"><b>${icon("users", 15)}${esc(r.name)}</b><span>${r.members}/${MAX_MEMBERS}명 · ${r.online}명 접속 · ${(r.progress * 100).toFixed(1)}%</span></div><button class="btn sm" data-joincode="${r.code}">참가</button></div>`).join("") : `<div class="empty">${icon("users", 30)}<div>열려 있는 공개 방이 아직 없어요.</div></div>`}
     `,
@@ -746,6 +755,8 @@ const auth = initAuth({ api, modal, toast, icon, esc, refreshRoom: () => current
   try {
     // 소셜 로그인에서 돌아온 경우: 교환한 토큰으로 계정을 바꾼다.
     const ar = await handleAuthReturn(api);
+    // 처음 온 방문자(토큰 없음, 초대/로그인 복귀 아님)에게만 랜딩을 보여 준다.
+    if (!token && !ar.token && !localStorage.getItem("sunrise.landing") && !new URLSearchParams(location.search).get("join")) await showLanding();
     if (ar.token) {
       token = ar.token;
       localStorage.setItem("sunrise.token", token);
@@ -754,6 +765,7 @@ const auth = initAuth({ api, modal, toast, icon, esc, refreshRoom: () => current
     }
     await enterDefault();
     void auth.refresh();
+    if (!me.tutorialDone) setTimeout(() => runTutorial(() => { me.tutorialDone = true; void api("/api/tutorial/done", {}).catch(() => {}); }), 800);
     if (ar.notice) toast(esc(ar.notice), "", "check");
     if (ar.error) toast(esc(ar.error));
     connect();

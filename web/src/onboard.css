@@ -1,0 +1,23 @@
+.landing { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; overflow-y: auto;
+  background: radial-gradient(120% 90% at 50% 100%, rgba(255, 150, 70, 0.28), transparent 60%), linear-gradient(#070d26ee, #0b1233f2);
+  backdrop-filter: blur(6px); transition: opacity 0.3s ease-out; }
+.landing.out { opacity: 0; pointer-events: none; }
+.landing-in { max-width: 520px; width: 100%; text-align: center; padding: 24px 0; }
+.landing-logo { height: 40px; width: auto; margin-bottom: 18px; }
+.landing h1 { font-size: clamp(28px, 6vw, 40px); line-height: 1.25; margin: 0 0 12px; text-wrap: balance; }
+.landing .lead { color: #cdd4f5; margin: 0 0 22px; text-wrap: pretty; }
+.landing-points { list-style: none; padding: 0; margin: 0 0 24px; display: grid; gap: 8px; text-align: left; }
+.landing-points li { display: grid; gap: 2px; padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.07); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1); }
+.landing-points span { font-size: 14px; color: #b8c0e8; text-wrap: pretty; }
+.landing-go { min-height: 48px; padding: 0 36px; font-size: 17px; }
+.landing-note { font-size: 13px; color: #8f98c8; margin: 12px 0 6px; text-wrap: pretty; }
+.landing-links { font-size: 12px; color: #8f98c8; margin: 0; }
+.landing-links a { color: inherit; }
+
+.tut { position: fixed; z-index: 50; left: 24px; bottom: 24px; width: min(380px, calc(100vw - 24px)); padding: 14px 16px; border-radius: 16px; display: grid; gap: 6px; }
+.tut p { margin: 0; font-size: 14px; color: #cdd4f5; text-wrap: pretty; }
+.tut-step { font-size: 12px; opacity: 0.6; }
+.tut-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+@media (max-width: 759px) { .tut { left: 50%; translate: -50% 0; bottom: auto; top: 238px; } }
+.tut-hl { outline: 2px solid #ffcf6e; outline-offset: 3px; box-shadow: 0 0 0 6px rgba(255, 207, 110, 0.22), 0 0 24px rgba(255, 207, 110, 0.5) !important; }
+@media (prefers-reduced-motion: reduce) { .landing { transition: none; } }

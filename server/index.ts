@@ -2,6 +2,7 @@ import Fastify from "fastify";
 import websocket from "@fastify/websocket";
 import fastifyStatic from "@fastify/static";
 import { existsSync } from "node:fs";
+import { db } from "./db.js";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -43,17 +44,26 @@ const authed = (req: { headers: Record<string, unknown> }) => {
 };
 
 // ---------- REST ----------
+const tutorialDone = (id: string) => !!(db.prepare("SELECT tutorial_done AS t FROM users WHERE id = ?").get(id) as any)?.t;
+
+app.post("/api/tutorial/done", async (req, reply) => {
+  const u = authed(req);
+  if (!u) return reply.code(401).send({ error: "로그인이 필요해요." });
+  db.prepare("UPDATE users SET tutorial_done = 1 WHERE id = ?").run(u.id);
+  return { ok: true };
+});
+
 app.post("/api/session", async (req) => {
   const body = (req.body ?? {}) as { token?: string };
   let user = body.token ? userByToken(body.token) : null;
   if (!user) user = createUser();
-  return { token: user.token, user: { id: user.id, nickname: user.nickname, sun: getUserSun(user.id) }, rooms: myRooms(user.id) };
+  return { token: user.token, user: { id: user.id, nickname: user.nickname, sun: getUserSun(user.id), tutorialDone: tutorialDone(user.id) }, rooms: myRooms(user.id) };
 });
 
 app.get("/api/me", async (req, reply) => {
   const u = authed(req);
   if (!u) return reply.code(401).send({ error: "로그인이 필요해요." });
-  return { user: { id: u.id, nickname: u.nickname, sun: getUserSun(u.id) }, rooms: myRooms(u.id) };
+  return { user: { id: u.id, nickname: u.nickname, sun: getUserSun(u.id), tutorialDone: tutorialDone(u.id) }, rooms: myRooms(u.id) };
 });
 
 app.post("/api/nickname", async (req, reply) => {

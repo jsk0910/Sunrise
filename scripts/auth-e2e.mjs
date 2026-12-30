@@ -3,7 +3,7 @@ const base = process.env.BASE ?? "http://127.0.0.1:3419"; const sleep = ms => ne
 const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) process.exitCode = 1; };
 const browser = await chromium.launch({ executablePath: "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" });
 const errs = [];
-const mk = async (w = 1280, h = 800) => { const ctx = await browser.newContext({ viewport: { width: w, height: h } }); const p = await ctx.newPage(); p.on("pageerror", e => errs.push(e.message)); return p; };
+const mk = async (w = 1280, h = 800) => { const ctx = await browser.newContext({ viewport: { width: w, height: h } }); await ctx.addInitScript(() => localStorage.setItem("sunrise.landing", "1")); const p = await ctx.newPage(); p.on("pageerror", e => errs.push(e.message)); return p; };
 async function devLogin(p, name) {
   await p.locator("#accountBtn").click(); await sleep(400);
   await p.locator('[data-sso="dev"]').click();

@@ -7,6 +7,7 @@ const browser = await chromium.launch({ executablePath: "C:/Program Files (x86)/
 const errs = [];
 async function newUser() {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ["clipboard-read", "clipboard-write"] });
+  await ctx.addInitScript(() => localStorage.setItem("sunrise.landing", "1"));
   const p = await ctx.newPage();
   p.on("pageerror", e => errs.push(e.message));
   p.on("console", m => m.type() === "error" && errs.push(m.text()));

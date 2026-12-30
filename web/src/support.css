@@ -10,3 +10,6 @@
 .donate:active { scale: 0.96; }
 .supportline { font-size: 12px; opacity: 0.75; margin: 4px 0 0; text-wrap: pretty; }
 .supportline .donate { min-height: 28px; padding: 0 10px; margin-left: 4px; font-size: 12px; }
+.adbox { margin: 14px 0 4px; min-height: 0; text-align: center; }
+.adbox small { display: block; font-size: 10px; opacity: 0.5; margin-bottom: 2px; }
+.adbox ins[data-ad-status="unfilled"] { display: none !important; }

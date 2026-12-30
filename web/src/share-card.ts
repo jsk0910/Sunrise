@@ -67,7 +67,7 @@ export function drawCompletionCard(canvas: HTMLCanvasElement, card: CompletionCa
     x.fillRect(px, py, 1.3, .8);
   }
   x.textAlign = "center"; x.fillStyle = "#fff4df";
-  x.font = `600 32px ${font}`; x.fillText((card.heading || "한 해의 첫 빛").trim() || "한 해의 첫 빛", W / 2, 105, W - 140);
+  x.font = `600 32px ${font}`; x.fillText((card.heading || "Sunrise 2026").trim() || "Sunrise 2026", W / 2, 105, W - 140);
   x.font = `800 112px ${font}`; x.fillText(card.light, W / 2, 250);
   x.font = `500 29px ${font}`; x.fillText("함께 모은 빛 · 일출 완료", W / 2, 308);
   const message = card.wish || "우리의 빛으로\n해가 떠올랐어요";
@@ -90,7 +90,7 @@ export function drawCompletionCard(canvas: HTMLCanvasElement, card: CompletionCa
   x.fillStyle = "#273448"; x.font = `700 35px ${font}`;
   x.fillText(fitLines(x, card.roomName, W - 140, 1)[0], W / 2, 1240);
   x.font = `500 25px ${font}`;
-  x.fillText(`${new Date(card.finishedAt).toLocaleDateString("ko-KR")} · 동해 일출`, W / 2, 1295);
+  x.fillText(`${new Date(card.finishedAt).toLocaleDateString("ko-KR")} · Sunrise 2026`, W / 2, 1295);
   if (card.border) {
     x.strokeStyle = "rgba(255,244,216,.6)"; x.lineWidth = 2;
     x.strokeRect(32, 32, W - 64, H - 64);

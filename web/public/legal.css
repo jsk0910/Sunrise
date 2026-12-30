@@ -1,0 +1,11 @@
+:root { color-scheme: dark; }
+body { margin: 0; background: #070d26; color: #e9edff; font: 16px/1.75 Pretendard, system-ui, "Malgun Gothic", sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 720px; margin: 0 auto; padding: 40px 20px 80px; }
+h1 { font-size: 28px; margin: 0 0 4px; text-wrap: balance; }
+h2 { font-size: 18px; margin: 32px 0 6px; color: #ffcf6e; }
+p, li { color: #cdd4f5; text-wrap: pretty; }
+a { color: #ffcf6e; }
+.meta { color: #8f98c8; font-size: 14px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { border: 1px solid rgba(255,255,255,.14); padding: 8px 10px; text-align: left; vertical-align: top; }
+nav { display: flex; gap: 14px; margin-bottom: 24px; font-size: 14px; }

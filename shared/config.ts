@@ -4,10 +4,10 @@ export const TARGET = 8_300_000_000; // 지구 인구수(근사)
 export const MAX_MEMBERS = 50;
 export const OFFLINE_CAP_MS = 12 * 3600 * 1000;
 export const SOLO_DISCOUNT = 0.8;
-export const PROD_SCALE = 0.6; // 0.4 → 0.55 → 0.65(난이도 완화) → 0.6(파티 보너스 상한을 올리며 재조정)
-export const GROWTH = 1.15;
-export const PARTY_BONUS_PER = 4.0; // 동시 접속 중인 다른 멤버 1명당
-export const PARTY_BONUS_MAX = 10.0;
+export const PROD_SCALE = 1.0; // 1~2시간 클리어 목표로 재조정 (이전 0.5)
+export const GROWTH = 1.12; // 도구 가격 증가율 (이전 1.15)
+export const PARTY_BONUS_PER = 6.0; // 동시 접속 중인 다른 멤버 1명당
+export const PARTY_BONUS_MAX = 12.0;
 export const MAX_CPS = 12; // 서버가 인정하는 플레이어당 최대 초당 클릭(매크로 방지)
 export const WISH_MAX_LEN = 100;
 export const WISH_DAILY_LIMIT = 3;
@@ -55,17 +55,19 @@ export interface ClickUpgrade {
   kind: "add" | "mul";
   value: number;
   name: string;
+  /** 구매하면 클릭 한 번마다 방의 초당 생산(자동 생산)의 이 비율만큼을 더 얻는다. 누적. */
+  ratePct?: number;
 }
 
 export const CLICK_UPGRADES: ClickUpgrade[] = [
   { cost: 50, kind: "add", value: 2, name: "따뜻한 손" },
   { cost: 500, kind: "add", value: 8, name: "햇살 장갑" },
-  { cost: 5_000, kind: "mul", value: 2, name: "불씨 부적" },
-  { cost: 50_000, kind: "mul", value: 2, name: "새벽 기도" },
-  { cost: 500_000, kind: "mul", value: 2, name: "수평선의 약속" },
-  { cost: 5_000_000, kind: "mul", value: 2, name: "파도의 박자" },
-  { cost: 50_000_000, kind: "mul", value: 2, name: "모두의 손길" },
-  { cost: 500_000_000, kind: "mul", value: 2, name: "첫 빛의 맹세" },
+  { cost: 5_000, kind: "mul", value: 3, name: "불씨 부적", ratePct: 0.04 },
+  { cost: 50_000, kind: "mul", value: 3, name: "새벽 기도", ratePct: 0.06 },
+  { cost: 500_000, kind: "mul", value: 2, name: "수평선의 약속", ratePct: 0.08 },
+  { cost: 5_000_000, kind: "mul", value: 2, name: "파도의 박자", ratePct: 0.1 },
+  { cost: 50_000_000, kind: "mul", value: 2, name: "모두의 손길", ratePct: 0.12 },
+  { cost: 500_000_000, kind: "mul", value: 2, name: "첫 빛의 맹세", ratePct: 0.15 },
 ];
 
 export interface RoomEconomy {
@@ -85,14 +87,18 @@ export function genCost(e: RoomEconomy, i: number): number {
   return Math.ceil(GENERATORS[i].base * GROWTH ** e.counts[i] * d);
 }
 
-export function clickValue(e: RoomEconomy): number {
+export function clickValue(e: RoomEconomy, online = 1): number {
   let add = 1;
   let mul = 1;
+  let pct = 0;
   for (const u of CLICK_UPGRADES.slice(0, e.clickLevel)) {
     if (u.kind === "add") add += u.value;
     else mul *= u.value;
+    pct += u.ratePct ?? 0;
   }
-  return add * mul;
+  // 초중반에도 클릭이 의미 있도록, 도구가 늘수록 클릭도 함께 커진다.
+  // 생산 비례분은 방 전체의 생산에 대한 몫이므로, 동시에 누르는 사람이 많으면 나눠 받는다(인원이 늘수록 폭주 방지).
+  return add * mul + (autoRate(e) * pct) / Math.max(1, online);
 }
 
 export function autoRate(e: RoomEconomy): number {
@@ -108,12 +114,19 @@ export function partyMult(online: number): number {
 }
 
 /**
- * 장면 진행도 0~1. 빛은 지수적으로 늘어나므로 로그 스케일로 보여 준다.
- * 100% 는 실제로 TARGET 에 도달했을 때만 된다.
+ * 장면(달·새벽·해) 진행도 0~1.
+ * - 목표의 1% 까지는 로그 스케일로 밤→새벽을 빠르게 보여 주고(0~0.45),
+ * - 그 뒤 해가 떠오르는 구간(0.45~1)은 실제 달성률의 제곱근을 따라 완만하게 오른다.
+ *   그래서 2% 달성에 해가 거의 다 뜬 것처럼 보이지 않는다. 100% 는 실제로 TARGET 에 도달했을 때만 된다.
  */
 export function sceneProgress(total: number): number {
   if (total >= TARGET) return 1;
-  const v = Math.log10(1 + total) / Math.log10(1 + TARGET);
+  const r = Math.max(0, total) / TARGET;
+  const knee = 0.01;
+  const v =
+    r < knee
+      ? 0.45 * (Math.log10(1 + total) / Math.log10(1 + TARGET * knee))
+      : 0.45 + 0.55 * Math.sqrt((r - knee) / (1 - knee));
   return Math.min(0.999, Math.max(0, v));
 }
 

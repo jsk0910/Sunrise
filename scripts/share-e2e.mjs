@@ -39,7 +39,7 @@ try {
   await p.keyboard.press('Escape');
   const token=await p.evaluate(()=>localStorage.getItem('sunrise.token'));
   const rid=await p.evaluate(()=>localStorage.getItem('sunrise.room'));
-  const b=await context(), pb=await b.newPage();await pb.goto(link);await pb.waitForFunction(()=>document.querySelector('#partyBadge')?.textContent.includes('×5'));
+  const b=await context(), pb=await b.newPage();await pb.goto(link);await pb.waitForFunction(()=>document.querySelector('#partyBadge')?.textContent.includes('×7'));
   await pb.locator('#wishBtn').click();await pb.locator('#wtext').fill('다른 멤버의 소망');await pb.locator('#wgo').click();
   await pb.locator('#inviteBtn').click();await pb.waitForSelector('#inviteLink');assert.equal(await pb.locator('#inviteLink').inputValue(),link);
   console.log('PASS owner/member invite share, link copy and unsupported-share fallback');

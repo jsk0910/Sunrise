@@ -13,12 +13,12 @@ STEP = 60                       # 시뮬레이션 단위(초) = 1분
 MAX_DAYS = 30
 OFFLINE_CAP_H = float(os.environ.get("CAP_H", 12))              # 마지막 접속 후 자동 생산이 이어지는 최대 시간
 SOLO_DISCOUNT = 0.8             # 솔로 방 도구 비용 배율
-PARTY_BONUS_PER = float(os.environ.get("PB", 4.0))          # 동시 접속 1명당 보너스
-PARTY_BONUS_MAX = float(os.environ.get("PBMAX", 10.0))
+PARTY_BONUS_PER = float(os.environ.get("PB", 6.0))          # 동시 접속 1명당 보너스
+PARTY_BONUS_MAX = float(os.environ.get("PBMAX", 12.0))
 CLICK_CPS = 1.4                 # 접속 중 평균 유효 클릭/초 (연타 아님, 캐주얼)
-PROD_SCALE = float(os.environ.get("PROD", 0.6))   # 전체 생산 배율(밸런스 레버)
+PROD_SCALE = float(os.environ.get("PROD", 1.0))   # 전체 생산 배율(밸런스 레버)
 CLICK_SCALE = float(os.environ.get("CLICKS", 1.0))   # 클릭 수익 배율
-GROWTH = 1.15                   # 도구 가격 증가율
+GROWTH = float(os.environ.get("GROWTH", 1.12))                   # 도구 가격 증가율
 SPEND = os.environ.get("SPEND", "1") == "1"   # 1: 쓰면 목표도 줄어든다(보유 빛 = 진행도)
 
 # (이름, 기본비용, 초당 생산)
@@ -37,14 +37,14 @@ MILESTONES = {10: 2, 25: 2, 50: 2, 100: 2}
 
 # 클릭 업그레이드: (비용, 종류, 값)  add=클릭 기본값 가산, mul=배수
 CLICK_UPGRADES = [
-    (50,            "add", 2),
-    (500,           "add", 8),
-    (5_000,         "mul", 2),
-    (50_000,        "mul", 2),
-    (500_000,       "mul", 2),
-    (5_000_000,     "mul", 2),
-    (50_000_000,    "mul", 2),
-    (500_000_000,   "mul", 2),
+    (50,            "add", 2,  0),
+    (500,           "add", 8,  0),
+    (5_000,         "mul", 3,  0.04),
+    (50_000,        "mul", 3,  0.06),
+    (500_000,       "mul", 2,  0.08),
+    (5_000_000,     "mul", 2,  0.1),
+    (50_000_000,    "mul", 2,  0.12),
+    (500_000_000,   "mul", 2,  0.15),
 ]
 
 # 플레이어 유형: 하루 접속 분
@@ -107,14 +107,21 @@ class Room:
         d = SOLO_DISCOUNT if self.solo else 1.0
         return GENERATORS[i][1] * (GROWTH ** self.counts[i]) * d
 
-    def click_value(self):
-        add, mul = 1, 1
-        for c, kind, v in CLICK_UPGRADES[: self.click_level]:
+    def click_value_at(self, level, online=1):
+        add, mul, pct = 1, 1, 0.0
+        for c, kind, v, rp in CLICK_UPGRADES[:level]:
             if kind == "add":
                 add += v
             else:
                 mul *= v
-        return add * mul * CLICK_SCALE
+            pct += rp
+        return (add * mul + self.auto_rate() * pct / max(1, online)) * CLICK_SCALE
+
+    def click_pct(self):
+        return sum(u[3] for u in CLICK_UPGRADES[: self.click_level])
+
+    def click_value(self, online=1):
+        return self.click_value_at(self.click_level, online)
 
     def auto_rate(self):
         return PROD_SCALE * sum(GENERATORS[i][2] * self.counts[i] * milestone_mult(self.counts[i])
@@ -130,21 +137,12 @@ class Room:
         for i, (_, _, p) in enumerate(GENERATORS):
             n = self.counts[i]
             gain = p * (n + 1) * milestone_mult(n + 1) - p * n * milestone_mult(n)
-            pb = self.cost(i) / gain
+            pb = self.cost(i) / (gain * (1 + exp_click_cps * self.click_pct()))
             if pb < best_pb:
                 best, best_pb = ("gen", i, self.cost(i), pb), pb
         if self.click_level < len(CLICK_UPGRADES):
-            c, kind, v = CLICK_UPGRADES[self.click_level]
-            cur = self.click_value()
-            new = (cur + v * 1) if kind == "add" else cur * v
-            if kind == "add":
-                # add 는 mul 을 곱해서 반영
-                mul = 1
-                for _, k2, v2 in CLICK_UPGRADES[: self.click_level]:
-                    if k2 == "mul":
-                        mul *= v2
-                new = cur + v * mul
-            gain = exp_click_cps * (new - cur)
+            c = CLICK_UPGRADES[self.click_level][0]
+            gain = exp_click_cps * (self.click_value_at(self.click_level + 1) - self.click_value())
             if gain > 0:
                 pb = c / gain
                 if pb < best_pb:
@@ -176,7 +174,7 @@ def run(n_players, rng, mix=(0.5, 0.35, 0.15), synced=False, together=False):
         if room.offline_s <= OFFLINE_CAP_H * 3600:
             gained += room.auto_rate() * STEP * pm
         if online:
-            gained += online * CLICK_CPS * STEP * room.click_value() * pm
+            gained += online * CLICK_CPS * STEP * room.click_value(online) * pm
         room.vault += gained
         room.total += gained
         if (room.vault if SPEND else room.total) >= TARGET:
@@ -189,7 +187,7 @@ def run(n_players, rng, mix=(0.5, 0.35, 0.15), synced=False, together=False):
                 kind, idx, cost, pb = b
                 if SPEND:
                     # 쓴 만큼 목표가 줄어든다: 회수 시간이 남은 시간보다 길면 사지 않는다.
-                    rate_now = room.auto_rate() * pm + online * CLICK_CPS * room.click_value() * pm
+                    rate_now = room.auto_rate() * pm + online * CLICK_CPS * room.click_value(online) * pm
                     if pb * 1.5 > (TARGET - room.vault) / max(rate_now, 1e-9):
                         break
                 room.vault -= cost

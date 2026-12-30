@@ -364,7 +364,7 @@ function stateMsg(room: RoomRT) {
     buyMode: room.buyMode,
     status: room.status,
     rate: autoRate(e) * (online > 0 ? partyMult(online) : 1),
-    clickValue: clickValue(e) * partyMult(online) * (room.state.burstUntil > Date.now() ? 5 : 1),
+    clickValue: clickValue(e, online) * partyMult(online) * (room.state.burstUntil > Date.now() ? 5 : 1),
     party: partyMult(online),
     now: Date.now(),
   };
@@ -438,7 +438,7 @@ export function handleClick(c: Conn, n: number) {
   c.clickBudget -= ok;
   settle(room, now);
   if (room.status !== "active") return;
-  const amount = ok * clickValue(econ(room)) * partyMult(effOnline(room)) * (room.state.burstUntil > now ? 5 : 1);
+  const amount = ok * clickValue(econ(room), effOnline(room)) * partyMult(effOnline(room)) * (room.state.burstUntil > now ? 5 : 1);
   room.contrib.set(c.userId, (room.contrib.get(c.userId) ?? 0) + amount);
   gain(room, amount);
 }

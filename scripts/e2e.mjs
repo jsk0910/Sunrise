@@ -51,9 +51,9 @@ await A.keyboard.press("Escape"); await sleep(200);
 const B = await newUser();
 await B.goto(`${base}/?join=${code}`); await sleep(2000);
 ok(!(await B.locator("#partyBadge").isHidden()), "초대 링크로 참가 → 파티 배지 표시");
-ok((await txt(B, "#partyBadge")).includes("×5"), `동시 접속 2명 파티 ×5 (${await txt(B, "#partyBadge")})`);
+ok((await txt(B, "#partyBadge")).includes("×7"), `동시 접속 2명 파티 ×7 (${await txt(B, "#partyBadge")})`);
 await sleep(1200);
-ok((await txt(A, "#partyBadge")).includes("×5"), "방장 화면에도 파티 보너스 반영");
+ok((await txt(A, "#partyBadge")).includes("×7"), "방장 화면에도 파티 보너스 반영");
 
 // B가 공개 소망 작성 → A에게 보이고, A의 비공개는 B에게 안 보임
 await B.locator("#wishBtn").click();

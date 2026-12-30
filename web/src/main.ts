@@ -367,7 +367,7 @@ function buildShop() {
   $("#tab-gen").insertAdjacentHTML("beforeend", `<div class="sect">함께 밝히는 순간 · 버스트</div><p class="note">방 금고를 사용해요. 충전 시간은 방 전체가 공유해요.</p><div id="ritualStatus" class="note" role="status"></div>` + BURSTS.map((b, i) => row("data-burst", i, b.icon, b.name, `${b.blurb}<br><span data-f="ready"></span>`)).join(""));
   $("#tab-click").innerHTML =
     `<p class="note">클릭 업그레이드는 순서대로 열려요. 방 전원의 클릭에 적용돼요.</p>` +
-    CLICK_UPGRADES.map((u, i) => row("data-click", i, CLICK_ICONS[i], u.name, u.kind === "add" ? `클릭 기본값 +${u.value}` : `클릭 ×${u.value}`)).join("");
+    CLICK_UPGRADES.map((u, i) => row("data-click", i, CLICK_ICONS[i], u.name, (u.kind === "add" ? `클릭 기본값 +${u.value}` : `클릭 ×${u.value}`) + (u.ratePct ? ` · 클릭마다 초당 생산의 +${Math.round(u.ratePct * 100)}%` : ""))).join("");
 }
 
 function setItem(b: HTMLButtonElement, opts: { cost: number; vault: number; canBuy: boolean; label?: string; done?: boolean; locked?: boolean }) {

@@ -18,6 +18,7 @@ PARTY_BONUS_MAX = float(os.environ.get("PBMAX", 5.0))
 CLICK_CPS = 1.4                 # 접속 중 평균 유효 클릭/초 (연타 아님, 캐주얼)
 PROD_SCALE = float(os.environ.get("PROD", 0.4))   # 전체 생산 배율(밸런스 레버)
 GROWTH = 1.15                   # 도구 가격 증가율
+SPEND = os.environ.get("SPEND", "1") == "1"   # 1: 쓰면 목표도 줄어든다(보유 빛 = 진행도)
 
 # (이름, 기본비용, 초당 생산)
 GENERATORS = [
@@ -130,7 +131,7 @@ class Room:
             gain = p * (n + 1) * milestone_mult(n + 1) - p * n * milestone_mult(n)
             pb = self.cost(i) / gain
             if pb < best_pb:
-                best, best_pb = ("gen", i, self.cost(i)), pb
+                best, best_pb = ("gen", i, self.cost(i), pb), pb
         if self.click_level < len(CLICK_UPGRADES):
             c, kind, v = CLICK_UPGRADES[self.click_level]
             cur = self.click_value()
@@ -146,7 +147,7 @@ class Room:
             if gain > 0:
                 pb = c / gain
                 if pb < best_pb:
-                    best, best_pb = ("click", self.click_level, c), pb
+                    best, best_pb = ("click", self.click_level, c, pb), pb
         return best
 
 
@@ -177,14 +178,19 @@ def run(n_players, rng, mix=(0.5, 0.35, 0.15), synced=False, together=False):
             gained += online * CLICK_CPS * STEP * room.click_value() * pm
         room.vault += gained
         room.total += gained
-        if room.total >= TARGET:
+        if (room.vault if SPEND else room.total) >= TARGET:
             return sec / 3600
         if online:
             for _ in range(50):   # 한 틱 최대 구매 횟수
                 b = room.best_purchase(exp_click_cps)
                 if not b or b[2] > room.vault:
                     break
-                kind, idx, cost = b
+                kind, idx, cost, pb = b
+                if SPEND:
+                    # 쓴 만큼 목표가 줄어든다: 회수 시간이 남은 시간보다 길면 사지 않는다.
+                    rate_now = room.auto_rate() * pm + online * CLICK_CPS * room.click_value() * pm
+                    if pb * 1.5 > (TARGET - room.vault) / max(rate_now, 1e-9):
+                        break
                 room.vault -= cost
                 if kind == "gen":
                     room.counts[idx] += 1

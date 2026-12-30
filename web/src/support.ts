@@ -30,6 +30,12 @@ export function supportSection(): string {
     <div class="donatelist">${anchors()}</div>`;
 }
 
+/** 소망/초대 창용 컴팩트 한 줄: 작은 버튼만, 문구는 짧게. */
+export function supportCompact(): string {
+  if (!links.length) return "";
+  return `<div class="supportcompact"><span>마음에 들었다면</span>${anchors()}</div>`;
+}
+
 /** 엔딩 카드용 한 줄. */
 export function supportLine(): string {
   if (!links.length) return "";

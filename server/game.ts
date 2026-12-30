@@ -140,7 +140,7 @@ export function loadRoom(id: string): RoomRT | null {
     ownerId: r.owner_id,
     buyMode: r.buy_mode,
     status: r.status,
-    state: JSON.parse(r.state),
+    state: normalizeState(JSON.parse(r.state), r.status),
     createdAt: r.created_at,
     finishedAt: r.finished_at,
     conns: new Set(),
@@ -274,6 +274,18 @@ export function settle(room: RoomRT, now: number) {
     gain(room, (rate * allowedMs * pm) / 1000);
   }
   s.lastSettle = now;
+}
+
+/** 예전 규칙(누적)으로 저장된 방은 진행도를 보유 빛으로 맞춘다. 끝난 방은 그대로 둔다. */
+function normalizeState(st: any, status: string) {
+  if (status !== "archived" && typeof st.vault === "number" && st.total !== st.vault) st.total = st.vault;
+  return st;
+}
+
+/** 빛을 쓰면 목표 진행도(total)도 같이 줄어든다. total 은 항상 보유 빛(vault)과 같다. */
+function spend(s: RoomRT["state"], cost: number) {
+  s.vault -= cost;
+  s.total = Math.max(0, s.total - cost);
 }
 
 function gain(room: RoomRT, amount: number) {
@@ -442,13 +454,13 @@ export function handleBuy(c: Conn, kind: string, idx: number): string | null {
     if (!Number.isInteger(idx) || idx < 0 || idx >= GENERATORS.length) return "잘못된 요청이에요.";
     const cost = genCost(econ(room), idx);
     if (s.vault < cost) return "빛이 모자라요.";
-    s.vault -= cost;
+    spend(s, cost);
     s.counts[idx] += 1;
   } else if (kind === "click") {
     if (s.clickLevel >= CLICK_UPGRADES.length) return "모두 구매했어요.";
     const cost = CLICK_UPGRADES[s.clickLevel].cost;
     if (s.vault < cost) return "빛이 모자라요.";
-    s.vault -= cost;
+    spend(s, cost);
     s.clickLevel += 1;
   } else return "잘못된 요청이에요.";
   room.dirty = true;
@@ -473,7 +485,7 @@ export function handleBurst(c: Conn, id: string): string | null {
   const before = s.vault;
   const cost = burstCost(id, before, s.clickLevel);
   if (before < cost) return "빛이 모자라요.";
-  s.vault -= cost;
+  spend(s, cost);
   s.cooldowns[id] = now + tool.cooldown;
   if (id === "ritual") s.burstUntil = now + 60_000;
   else gain(room, before * (id === "firework" ? 0.05 : 0.02 * Math.min(5, effOnline(room))));

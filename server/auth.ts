@@ -212,7 +212,9 @@ function isPristine(userId: string): boolean {
   const rows = db.prepare("SELECT r.id, r.state, r.owner_id FROM rooms r JOIN members m ON m.room_id = r.id WHERE m.user_id = ?").all(userId) as any[];
   return rows.every((r) => {
     const cnt = (db.prepare("SELECT COUNT(*) AS c FROM members WHERE room_id = ?").get(r.id) as any).c;
-    return r.owner_id === userId && cnt === 1 && JSON.parse(r.state).total === 0;
+    const st = JSON.parse(r.state);
+    // 쓰면 total 이 줄어들므로 "아무것도 안 샀는지"도 함께 본다.
+    return r.owner_id === userId && cnt === 1 && st.total === 0 && !st.clickLevel && !(st.counts ?? []).some((n: number) => n > 0);
   });
 }
 

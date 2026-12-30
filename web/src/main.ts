@@ -18,7 +18,7 @@ import { Scene } from "./scene";
 import { sound } from "./sound";
 import { CARD_THEMES, drawCompletionCard } from "./share-card";
 import { handleAuthReturn, initAuth } from "./auth";
-import { supportLine, adSlot, fillAds } from "./support";
+import { supportLine, supportCompact, adSlot, fillAds } from "./support";
 import { showLanding, runTutorial } from "./onboard";
 
 // ---------- 유틸 ----------
@@ -362,7 +362,7 @@ function buildShop() {
   const row = (attr: string, i: number, ic: string, name: string, desc: string) =>
     `<button class="item" ${attr}="${i}"><i class="fillbar"></i><span class="ico">${icon(ic, 24)}</span><span class="mid"><span class="t">${esc(name)}</span><span class="d">${desc}</span></span><span class="end"><span class="c num"><span data-f="cost"></span><span class="currency">빛</span></span><span class="n num" data-f="count"></span></span></button>`;
   $("#tab-gen").innerHTML =
-    `<p class="note">도구는 접속하지 않아도 빛을 만들어요 (마지막 접속 후 최대 12시간). 사면 보유 빛만 줄고, 해 뜨는 정도는 줄지 않아요.</p>` +
+    `<p class="note">도구는 접속하지 않아도 빛을 만들어요 (마지막 접속 후 최대 12시간). 쓴 만큼 목표 달성도 줄어들어요. 83억을 보유한 순간 해가 떠올라요.</p>` +
     GENERATORS.map((g, i) => row("data-gen", i, GEN_ICONS[i], g.name, `${esc(g.blurb)} · <span data-f="rate"></span>`)).join("");
   $("#tab-gen").insertAdjacentHTML("beforeend", `<div class="sect">함께 밝히는 순간 · 버스트</div><p class="note">방 금고를 사용해요. 충전 시간은 방 전체가 공유해요.</p><div id="ritualStatus" class="note" role="status"></div>` + BURSTS.map((b, i) => row("data-burst", i, b.icon, b.name, `${b.blurb}<br><span data-f="ready"></span>`)).join(""));
   $("#tab-click").innerHTML =
@@ -568,7 +568,7 @@ function openWish() {
      <textarea id="wtext" maxlength="${WISH_MAX_LEN}" placeholder="올해는…" aria-label="소망 내용"></textarea>
      <div class="note" style="text-align:right;padding:6px 2px 10px"><span id="wcnt" class="num">0</span>/${WISH_MAX_LEN}</div>
      <div class="seg"><label><input type="radio" name="vis" value="room" checked>${icon("users", 18)}방 멤버에게 공개</label><label><input type="radio" name="vis" value="private">${icon("lock", 18)}나만 보기</label></div>
-     <div class="field" style="margin-top:16px"><button class="btn pri block" id="wgo">${icon("spark", 18)}하늘에 걸기</button></div>`,
+     <div class="field" style="margin-top:16px"><button class="btn pri block" id="wgo">${icon("spark", 18)}하늘에 걸기</button></div>${supportCompact()}`,
     (el, close) => {
       const t = $("#wtext", el) as HTMLTextAreaElement;
       t.focus();
@@ -596,7 +596,7 @@ async function openInvite() {
        <h3>초대 코드</h3><div class="codebox">${esc(r.code)}</div>
        <h3>초대 링크</h3><input class="copybox" id="inviteLink" type="text" readonly aria-label="친구 초대 링크" value="${esc(link)}">
        <div class="field" style="margin-top:14px"><button class="btn pri" id="inviteShare" style="flex:1">${icon("share", 18)}초대 공유</button><button class="btn" id="cp">${icon("copy", 18)}링크 복사</button></div>
-       <p class="note" id="inviteStatus" role="status">링크를 공유하면 친구가 이 방에 참가할 수 있어요.</p>`,
+       <p class="note" id="inviteStatus" role="status">링크를 공유하면 친구가 이 방에 참가할 수 있어요.</p>${supportCompact()}`,
       (el) => {
         const copy = async () => {
           try { await navigator.clipboard.writeText(link); $("#inviteStatus", el).textContent = "초대 링크를 복사했어요."; }

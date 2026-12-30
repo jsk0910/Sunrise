@@ -13,3 +13,5 @@
 .adbox { margin: 14px 0 4px; min-height: 0; text-align: center; }
 .adbox small { display: block; font-size: 10px; opacity: 0.5; margin-bottom: 2px; }
 .adbox ins[data-ad-status="unfilled"] { display: none !important; }
+.supportcompact { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 12px; opacity: 0.85; }
+.supportcompact .donate { min-height: 28px; padding: 0 10px; font-size: 12px; font-weight: 500; }

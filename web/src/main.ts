@@ -18,7 +18,7 @@ import { Scene } from "./scene";
 import { sound } from "./sound";
 import { CARD_THEMES, drawCompletionCard } from "./share-card";
 import { handleAuthReturn, initAuth } from "./auth";
-import { supportLine, supportCompact, adSlot, fillAds } from "./support";
+import { supportLine, supportCompact } from "./support";
 import { showLanding, runTutorial } from "./onboard";
 
 // ---------- 유틸 ----------
@@ -170,7 +170,6 @@ function modal(html: string, mount?: (el: HTMLElement, close: () => void) => voi
   addEventListener("keydown", onKey);
   document.body.appendChild(bg);
   mount?.($(".modal", bg), close);
-  fillAds(bg);
   return close;
 }
 
@@ -465,7 +464,6 @@ function renderEnding() {
       <p>${dur ? `${esc(dur)} 만에 ` : ""}${fmt(TARGET)}의 빛을 모았어요.<br>태양에 붙은 소망들은 끌어서 돌려 볼 수 있어요.</p>
       ${top ? `<p>${top}</p>` : "<span></span>"}
       ${supportLine()}
-      ${adSlot()}
       <div class="acts">
         <button class="btn pri" data-act="quick">${icon("share", 18)}바로 공유</button>
         <button class="btn" data-act="x" aria-label="X에 올리기">${icon("share", 18)}X에 올리기</button>
@@ -477,7 +475,6 @@ function renderEnding() {
   if (host.dataset.key === html) return; // 같은 내용이면 다시 그리지 않는다(광고 재요청 방지)
   host.dataset.key = html;
   host.innerHTML = html;
-  fillAds(host);
 }
 
 // ---------- 소망 카드 ----------
@@ -677,7 +674,6 @@ async function openRooms() {
      <h3>초대 코드로 입장</h3>
      <div class="field"><input type="text" id="rcode" maxlength="6" placeholder="6자리 코드" aria-label="초대 코드" style="text-transform:uppercase;letter-spacing:.15em"><button class="btn" id="rjoin" style="flex:none">입장</button></div>
      <div class="err" id="rerr" role="alert"></div>
-     ${adSlot()}
      <h3>공개 방</h3>
      ${pub.rooms.length ? pub.rooms.map((r: any) => `<div class="rowitem"><div class="l"><b>${icon("users", 15)}${esc(r.name)}</b><span>${r.members}/${MAX_MEMBERS}명 · ${r.online}명 접속 · ${(r.progress * 100).toFixed(1)}%</span></div><button class="btn sm" data-joincode="${r.code}">참가</button></div>`).join("") : `<div class="empty">${icon("users", 30)}<div>열려 있는 공개 방이 아직 없어요.</div></div>`}
     `,

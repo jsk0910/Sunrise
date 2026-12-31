@@ -9,3 +9,7 @@ a { color: #ffcf6e; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; }
 th, td { border: 1px solid rgba(255,255,255,.14); padding: 8px 10px; text-align: left; vertical-align: top; }
 nav { display: flex; gap: 14px; margin-bottom: 24px; font-size: 14px; }
+.adbox { margin: 28px 0; min-height: 0; text-align: center; }
+.adbox small { display: block; color: #8f98c8; font-size: 11px; margin-bottom: 4px; }
+.adbox ins[data-ad-status="unfilled"] { display: none !important; }
+.cta { display: inline-block; margin: 20px 0; padding: 12px 22px; border-radius: 12px; background: #ffcf6e; color: #2b1b00; font-weight: 700; text-decoration: none; }

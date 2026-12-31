@@ -18,7 +18,7 @@ export function showLanding(): Promise<void> {
         </ul>
         <button class="btn pri landing-go" id="landingGo">시작하기</button>
         <p class="landing-note">가입 없이 바로 시작해요. 이미 계정이 있다면 시작 후 오른쪽 위 계정 버튼에서 로그인하세요.</p>
-        <p class="landing-links"><a href="/privacy.html" target="_blank" rel="noopener">개인정보처리방침</a> · <a href="/terms.html" target="_blank" rel="noopener">이용약관</a></p>
+        <p class="landing-links"><a href="/privacy.html" target="_blank" rel="noopener">개인정보처리방침</a> · <a href="/terms.html" target="_blank" rel="noopener">이용약관</a> · <a href="/guide.html" target="_blank" rel="noopener">게임 안내</a></p>
       </div>`;
     document.body.appendChild(el);
     const go = el.querySelector<HTMLButtonElement>("#landingGo")!;
